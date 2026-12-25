@@ -386,11 +386,11 @@ class TapAutoZ:
                  seg_lp[best_idx] == seg_lp[best_idx + 1])):
             _maybe_dump("rejected_flat_peak")
             return None, "No distinct interior impact peak in search window"
-                     
+
         if snr < self.min_snr:
             _maybe_dump("rejected_low_snr")
             return None, "Low impact SNR (%.1f < %.1f)" % (snr, self.min_snr)
-            
+
         _maybe_dump("accepted")
         dt_contact = t_tap - best_t
         travel_mm = probe_speed * dt_contact
@@ -575,10 +575,10 @@ class TapAutoZ:
                         break
                     if actual_temp is not None:
                         measured_probe_temp = actual_temp
-                        
+
                     toolhead.wait_moves()
                     toolhead.dwell(0.10)
-                    
+
                     aclient = accel_chip.start_internal_client()
                     try:
                         toolhead.dwell(0.15)
@@ -589,18 +589,18 @@ class TapAutoZ:
                         toolhead.wait_moves()
                     finally:
                         aclient.finish_measurements()
-                        
+
                     samples = aclient.get_samples()
                 finally:
                     self._finish_probe_pass(mcu_probe)
-                    
+
                 if epos is not None:
                     toolhead.manual_move(
                         [None, None, epos[2] + self.retract_dist],
                         self.lift_speed
                     )
                     toolhead.wait_moves()
-                    
+
                 if (epos is None or proxy.trigger_time is None or
                         proxy.home_start_time is None):
                     gcmd.respond_info(
@@ -654,7 +654,7 @@ class TapAutoZ:
                 probe_session.end_probe_session()
             elif hasattr(mcu_probe, 'multi_probe_end'):
                 mcu_probe.multi_probe_end()
-                
+
         if over_temp_abort is not None:
             self._abort_or_fallback(
                 gcmd, over_temp_abort, fail_on_error, apply_offset
@@ -677,14 +677,14 @@ class TapAutoZ:
         travels = [r['travel_mm'] for r in valid_results]
         trig_zs = [r['trig_z'] for r in valid_results]
         z_beds = [r['z_bed_mach'] for r in valid_results]
-        snrs = [r['snr'] for r in valid_results]
+        
         
         med_travel = _median(travels)
         med_trig_z = _median(trig_zs)
         med_z_bed = _median(z_beds)
         med_snr = _median(snrs)
         spread = max(z_beds) - min(z_beds)
-        trimmed = False
+        
         
         if len(z_beds) >= 2 and spread > self.samples_tolerance:
             raw_spread = spread
