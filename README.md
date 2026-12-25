@@ -1,187 +1,124 @@
 # Voron Tap Auto-Z
 
+**Say goodbye to the paper test and the feeler gauge. Consistent first layers, without setting the Z-offset by hand before every print.**
+
+Voron Tap Auto-Z measures the Z-offset at the start of each print, the way a retail printer sets the first layer for you. It uses the accelerometer already on your toolhead. No extra probe, and no nozzle switch. It adds a short measurement sequence to the start of a print.
+
+During a quick 8 mm/s tap, it detects the nozzle-to-bed impact spike on your toolhead accelerometer and converts the time between impact and the Tap trigger into a live Z-offset correction.
+
 [![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](LICENSE)
-[![Klipper](https://img.shields.io/badge/Klipper-0.14%2B-brightgreen.svg)](https://www.klipper3d.org/)
-[![Hardware](https://img.shields.io/badge/Extra%20Hardware-None-brightgreen.svg)](#how-it-works)
+[![Klipper](https://img.shields.io/badge/Klipper-Tested%20on%200.14%2B-brightgreen.svg)](https://www.klipper3d.org/)
+[![Status](https://img.shields.io/badge/Status-Early%20preview-orange.svg)](CHANGELOG.md)
 
-**Automatic Z-offset for Voron Tap, so a plate swap or a hot chamber does not mean another first-layer adjustment. It uses the accelerometer already on your toolhead.**
 
-`voron-tap-auto-z` measures the exact mechanical travel between physical nozzle-to-bed contact and Voron Tap's optical switch trigger on every print—automatically compensating for chamber-temperature optical/rail drift, build-plate swaps (textured PEI ↔ smooth PEI ↔ bare steel), magnetic-sheet thermal compliance, and hotend nozzle thermal expansion.
+## The Problem It Solves
 
-### Table of Contents
-- [Why Voron Tap Still Needs Auto-Z](#why-voron-tap-still-needs-auto-z)
-- [How It Works](#how-it-works)
-- [Empirical Validation Results](#empirical-validation-results)
-- [Requirements](#requirements)
-- [Installation](#installation)
-- [`PRINT_START` Integration](#print_start-integration)
-- [Configuration Reference](#configuration-reference-tap_auto_z)
-- [G-Code Command Reference](#g-code-command-reference)
-- [FAQ (Frequently Asked Questions)](#faq-frequently-asked-questions)
-- [Troubleshooting](#troubleshooting)
-- [Uninstall & License](#uninstall)
+Voron Tap finds the bed by pressing the nozzle down until the toolhead lifts and the switch triggers. That lift is not a fixed distance. It changes with the plate, the chamber temperature, and the nozzle temperature, so a saved Z-offset can be wrong on the next print.
 
----
+Voron Tap Auto-Z measures that lift at the start of each print and sets the Z-offset from the measurement. You do not edit `printer.cfg` when you change plates, and you do not keep a separate offset for each filament temperature.
 
-## Why Voron Tap Still Needs Auto-Z
+Two different things are handled, and they are not the same:
 
-Voron Tap eliminates traditional bed-to-probe X/Y/Z mounting offsets, yet real-world Z-offset still shifts by **`0.05–0.18 mm`** between prints due to four physical effects:
+- **Measured live, every print:** the trigger travel at probing temperature (150 °C or below). Plate differences and chamber/optical drift show up in this measurement.
+- **Compensated, not measured:** the nozzle grows downward between the probing temperature and printing temperature. That lift is calculated from `thermal_expansion_coeff`, not measured per print. The shipped config carries `0.000279 mm/°C`, measured on a Red Lizard K1 (Dragon-style) hotend. It is hotend-specific — measure your own with the included ladder, or set it to `0.0` for no compensation.
 
-1. **Chamber-temperature trigger drift:** As the enclosure heats from `30 °C` to `60 °C`, optical switch threshold and carriage/rail thermal geometry shift Tap's actuation travel by `~30–50 µm`.
-2. **Build-plate compliance & plate swaps:** Swapping between a compliant powder-coated textured PEI sheet (`110 °C`) and rigid bare spring steel (`119 °C`) shifts Tap's trigger travel by **`~118 µm`**.
-3. **Hotend thermal expansion:** Probing safely at `150 °C` and printing high-temp filaments at `260–300 °C` extends the nozzle downward by **`~31–42 µm`** (`~0.279 µm/°C` on a Red Lizard K1 (Dragon-style) hotend, measured by a live 150–300 °C ladder on 25 Dec 2026).
-4. **Slow `G28 Z` vs. probing speed & pass-to-pass trigger drift:** Probing at different speeds or across a soaking chamber shifts the exact Z coordinate where the optical switch fires.
+No new setup ritual: a printer already running Tap already has a working `[probe] z_offset` in its config. That saved value stays in place as the fallback and safety line — it is not used on a successful calibration, and only takes over if a calibration is rejected. Because this is still a new solution, one dry run before your first print is a sensible precaution (and a single paper check on your main plate if you want the extra assurance) — prudent, not required.
 
-`voron-tap-auto-z` measures all of these directly at print start using the accelerometer already bolted to your toolhead—**no extra switches, no nozzle endstop, and no `numpy`/`scipy` dependencies.**
+**If a calibration is rejected, nothing is applied.** The module prints a warning to the console, clears any live offset, and the print continues on your saved `[probe] z_offset` — which was only verified on your main plate. Check the first layer, especially after a plate swap.
 
----
+A correction is only applied if it passes three gates: the passes agree within `samples_tolerance` (default 0.025 mm), the impact signal is clean (SNR at least 6.0), and the correction is within `max_deviation` (default 0.25 mm) of your saved offset. A bad measurement cannot drive the nozzle into the plate; it is refused instead.
 
-## How It Works
+## What Testing Has Shown
 
-![Architecture Pipeline](docs/images/04_architecture_diagram.png)
+Tested on one printer so far. These are observed results on that printer, not a promise for every Tap:
 
-During each calibration pass:
+- **Plate swap, 3 prints per plate:** moving between bare spring steel and textured PEI changed the measured travel by about **0.13–0.15 mm** across re-seats. The module followed it each time, with no manual offset change.
+- **First layers:** on textured PEI the deposited first layer measured uniformly about **20 µm thicker** than on bare steel, at the centre and at the corner — the nozzle references the texture peaks while the plastic fills the valleys. The module equalises the Z reference; it cannot remove that texture effect.
+- **Repeatability within a run:** pass-to-pass spread of 0.003–0.005 mm.
+- **Validation is currently limited to one printer.** Repeatability across printers, board revisions and operating conditions has not yet been demonstrated.
 
-1. **`_TimingEndstopProxy`** wraps Klipper's `MCU_endstop` (tested on Klipper `0.14+`; `0.12`/`0.13` compatibility shims are included but untested) to capture exact MCU `print_time` anchors: descent start (`t_home_start`), optical switch trigger (`t_tap`), and machine trigger coordinate (`epos[2]`).
-2. Your toolhead's onboard accelerometer streams Z-axis acceleration (`~3200 Hz`) on the same MCU clock domain.
-3. A pure-Python **zero-phase `<50 Hz` low-pass filter** removes high-frequency fan/stepper noise without phase lag, auto-detects gravity sign, removes the steady-descent DC baseline, and finds the exact upward deceleration spike when the nozzle contacts the bed (`t_impact`).
-4. Mechanical travel from physical contact to optical trigger is computed as:
-   $$\text{travel} = v_{\text{probe}} \cdot (t_{\text{tap}} - t_{\text{impact}})$$
-5. Each pass anchors the true bed surface directly to its live trigger coordinate:
-   $$z_{\text{bed}} = \text{epos}[2] + \text{travel}$$
-   This cancels out any speed difference between slow `G28 Z` and fast `8 mm/s` calibration taps, as well as pass-to-pass optical trigger drift.
-6. Finally, `SET_GCODE_OFFSET Z` is applied as:
-   $$\Delta Z_{\text{gcode}} = \operatorname{median}(z_{\text{bed}}) + z_{\text{adjust}} + \alpha \cdot \max(0,\ T_{\text{print}} - T_{\text{probe}})$$
+![Test A first-layer squares: bare spring steel (B1, B2) and textured PEI (T1, T2), with centre/corner thickness in mm handwritten on each square](docs/images/06_test_a_first_layers.jpg)
 
----
+*Test A first layers, printed back to back with no manual offset change between plates — bare spring steel (B) and textured PEI (T). The module compensated the ~0.13–0.15 mm travel difference on its own; the textured squares measure ~20 µm thicker because the plastic fills the texture valleys.*
 
-## Empirical Validation Results
+Method, signal processing and full validation tables are in the [technical report](https://gist.github.com/Solaris3D/ed3dbfda74905a0e93633bd55b5b5782) — a preliminary evaluation on one printer.
 
-Tested on a Voron 2.4 (`300 mm`, Stealthburner + Voron Tap + EBB SB2209 RP2040 onboard ADXL345, Klipper `0.14+`).
+## Is This for You?
 
-### 1. Impact Signal-to-Noise Ratio Across Speeds & Thermal Conditions
+**Yes, if** you already run Voron Tap, or another nozzle-contact probe such as Voron Boop, and the accelerometer is rigidly mounted on the moving toolhead.
 
-![SNR Chart](docs/images/01_snr_by_speed_and_condition.png)
+**Not this, if** you use Beacon, Cartographer, an inductive probe, Klicky, Euclid, or BLTouch. Those probes do not press the nozzle into the bed first, so this method cannot see the contact.
 
-- **`8.0 mm/s`** is the recommended default: maintains **`12–25σ` SNR** (2–4× above the `6.0σ` rejection floor) even inside a `60 °C` actively heated chamber with Nevermore, PTC cooler, and toolhead fans running.
-- **`4.0 mm/s`** drops below `6.0σ` (`4.8σ`) under full `60 °C` hot-chamber fan vibration and is safely rejected rather than producing bad offsets.
+**Tested so far:** one Voron 2.4, Stealthburner with Voron Tap, BigTreeTech EBB SB2209 CAN V1.0 (RP2040) with its onboard ADXL345, Klipper 0.14+.
 
-### 2. Speed Invariance, Zero Clock Lag & Live Drift Cancellation
+**Not yet tested:** LIS2DW, MPU9250, Klipper 0.12 and 0.13, other Tap revisions, and Voron Trident. A matching accelerometer chip is not the same as a test on that board.
 
-![Speed Invariance and Drift Cancellation](docs/images/02_speed_invariance_and_accuracy.png)
+## What You Need
 
-- **Speed invariance (`4 / 6 / 8 mm/s` at `30.2 °C`):** All three speeds agreed within **`2.7 µm`** (`0.5632 / 0.5617 / 0.5644 mm`, overall `σ = 1.9 µm`). Linear regression $\Delta t(v) = D/v + t_{\text{lag}}$ measured **`t_lag = -0.049 ms`** (effectively zero MCU/FIFO skew).
-- **Physical ground truth:** Applying `TAP_AUTO_Z_CALIBRATE SPEED=8 APPLY=1` matched a digital-caliper `0.09 mm` paper check at the caliper's own resolution (firm grip at `Z = 0.09 mm`, slides free at `Z = 0.10 mm`; the caliper resolves 0.01 mm, so agreement is claimed to ±0.01 mm and no finer).
-- **Live `epos[2] + travel` drift cancellation:** During a `119 °C` bare-steel calibration, Tap's optical trigger drifted `+12.5 µm` across passes 1–5 while ADXL travel shrank `-13.2 µm`. Summing `epos[2] + travel` per pass canceled those opposing drifts to `-0.7 µm`, achieving **`2.5 µm` total spread (`σ = 1.05 µm`)**.
+- Klipper 0.14 or later (0.12/0.13 shims are included but untested)
+- Voron Tap, set up as `[probe]`
+- An accelerometer on the moving Tap toolhead, not on the frame
+- `[bed_mesh]` with `zero_reference_position` at the same spot where the calibration runs, usually the bed centre
 
-### 3. Hotend Expansion & Multi-Plate Real Print Verification
+## Install
 
-![Thermal Expansion and Multi-Plate Tracking](docs/images/03_thermal_expansion_and_chamber_drift.png)
+1. Clone and run the installer:
 
-Live single-layer ASA prints (`270 °C` first layer, `55 °C` chamber, `0.25 mm` nominal first-layer height, **`z_adjust: 0.0`**, zero manual babystepping, zero glue on bare steel):
+   ```bash
+   cd ~
+   git clone https://github.com/Solaris3D/voron-tap-auto-z.git
+   cd ~/voron-tap-auto-z
+   chmod +x scripts/install.sh scripts/uninstall.sh
+   ./scripts/install.sh
+   ```
 
-| Build Plate | Bed Temp | `TAP_AUTO_Z` Travel | `trig_err` | Anchored `z_bed` Spread | Thermal Lift (`150→270 °C`) | Applied `SET_GCODE_OFFSET Z` | Measured Edge Thickness (vs `0.25 mm`) |
-| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| **Textured PEI** | `110 °C` | `0.6124 mm` | `-0.0050 mm` | `4.2 µm` (`σ = 1.70 µm`) | `+0.0301 mm` | **`-0.0344 mm`** | **`0.28 mm`** *(includes PEI grain)* |
-| **Bare Spring Steel** | `119 °C` | `0.4806 mm` | `+0.0075 mm` | `2.5 µm` (`σ = 1.05 µm`) | `+0.0301 mm` | **`-0.1524 mm`** | **`0.26 mm`** *(+10 µm vs nominal)* |
-| **Auto Plate Delta** | — | `-0.1318 mm` | `+0.0125 mm` | — | `0.0000 mm` | **`-0.1180 mm`** | Zero manual offset changes |
+2. Add this to `printer.cfg`:
 
-> Note: Phase 2 ran with the earlier 0.000251 mm/°C estimate (thermal lift +0.0301 mm at 270 °C). A live 150→300 °C thermal ladder run on 25 Dec 2026 measured the coefficient as 0.000279 mm/°C (lift +0.0334 mm at 270 °C); the config now ships the measured value.
+   ```ini
+   [include tap_auto_z.cfg]
+   ```
 
----
+3. Keep your current negative `[probe] z_offset` — the one your printer already runs on. Do not set it to 0. It is the fallback and safety line: unused on a successful calibration, and the offset the print continues on if a calibration is rejected.
 
-## Requirements
+4. Set the three printer-specific values in `tap_auto_z.cfg`. Most options can stay at their defaults, except these:
 
-- **Klipper:** `v0.14+` (tested). `v0.12`/`v0.13` compatibility shims are included but untested.
-- **Probe:** Voron Tap (or similar nozzle-contact optical/mechanical Z probe configured under `[probe]`)
-- **Accelerometer:** A Klipper-supported toolhead accelerometer — validated on `[adxl345]`; `[lis2dw]` and `[mpu9250]` are supported by the code but untested so far. It must be rigidly mounted to the moving Tap carriage/toolhead (e.g., EBB SB2209 CAN V1.0 (RP2040) / EBB36 / Nitehawk-SB / Fly SB2040)
-- **Bed Mesh:** `[bed_mesh]` configured with `zero_reference_position` at the exact X/Y coordinates where `AUTO_TAP_Z` calibrates (typically bed center)
+   - `probe_x` / `probe_y` — your bed centre, matching your `[bed_mesh] zero_reference_position`. The default (150, 150) suits a 300 mm bed only.
+   - `accel_chip` — the exact name of your accelerometer as Klipper knows it. The default `adxl345` fails on boards where the chip has a name such as `adxl345 hotend`, and on LIS2DW boards.
+   - `thermal_expansion_coeff` — hotend-specific. The shipped value was measured on one hotend; measure your own (see the calibration guide) or set `0.0`.
 
----
+5. **Restart the Klipper service**, not `FIRMWARE_RESTART`. Use `sudo systemctl restart klipper`, or **Power → Services → Klipper → Restart** in Mainsail or Fluidd. A firmware restart does not reload the new Python file.
 
-## Installation
+6. *(Optional)* Enable the Moonraker update manager: append the contents of [`config/moonraker_update_manager.conf`](config/moonraker_update_manager.conf) to `~/printer_data/config/moonraker.conf` (updating the `origin` URL) and restart Moonraker.
 
-### 1. Clone and Run the Installer
+7. Add `AUTO_TAP_Z` to your print-start macro, after gantry levelling and `G28 Z`, **before** the bed mesh — or run it at your `[bed_mesh] zero_reference_position`. Running it at a different point with a mesh loaded can bias the result; the module warns if it detects this.
 
-```bash
-cd ~
-git clone https://github.com/Solaris3D/voron-tap-auto-z.git
-cd ~/voron-tap-auto-z
-chmod +x scripts/install.sh scripts/uninstall.sh
-./scripts/install.sh
-```
+   ```gcode
+   QUAD_GANTRY_LEVEL
+   G28 Z
 
-The installer:
-1. Syntax-checks and symlinks `klippy/extras/tap_auto_z.py` into `~/klipper/klippy/extras/tap_auto_z.py`.
-2. Copies `config/tap_auto_z.cfg` into `~/printer_data/config/tap_auto_z.cfg` (preserving any existing file).
-3. Restarts the **`klipper` systemd service** so Python loads the new extra.
+   {% set EXTRUDER_TEMP = printer["gcode_macro START_PRINT"].extruder_target | float %}
+   AUTO_TAP_Z TARGET_TEMP={EXTRUDER_TEMP}
 
-> **Important:** Whenever `tap_auto_z.py` is updated, you must restart the **Klipper Linux service** (`sudo systemctl restart klipper`, or **Power → Services → Klipper → Restart** in Mainsail/Fluidd). Klipper's `RESTART` and `FIRMWARE_RESTART` reuse the running Python process and do **not** reload edited `.py` modules.
+   BED_MESH_CALIBRATE
+   M109 S{EXTRUDER_TEMP}
+   ```
 
-### 2. Include Configuration in `printer.cfg`
+   This example reads the target temperature from a macro named `START_PRINT`. If yours is named differently, change that name. `TARGET_TEMP` is what turns on the thermal-expansion compensation — without it, no hotend lift is applied.
 
-Add to `printer.cfg`:
+8. Before the first print, run a dry run. It measures and prints the result, and does not change the offset:
 
-```ini
-[include tap_auto_z.cfg]
-```
+   ```gcode
+   TAP_AUTO_Z_CALIBRATE
+   ```
 
-Keep your normal negative `[probe] z_offset` in `printer.cfg` (do **not** set it to `0`—see the [FAQ](#faq-frequently-asked-questions)), and verify your `[bed_mesh]` section includes `zero_reference_position` matching `AUTO_TAP_Z` (`probe_x`, `probe_y`):
+   A healthy result looks like this (real run, bare spring steel, abridged):
 
-```ini
-[bed_mesh]
-zero_reference_position: 150, 150
-```
+   ```
+   TAP_AUTO_Z result: travel=0.4843 mm (spread=0.0050 mm, rejected=0, SNR=11.7) | thermal_comp=+0.0335 mm | live_gcode_delta=-0.1517 mm
+   TAP_AUTO_Z: Applied live SET_GCODE_OFFSET Z=-0.1517
+   ```
 
-### 3. Enable Moonraker Update Manager (Optional)
-
-Append the contents of [`config/moonraker_update_manager.conf`](config/moonraker_update_manager.conf) to `~/printer_data/config/moonraker.conf` (updating the `origin` URL) and restart Moonraker.
-
----
-
-## `PRINT_START` Integration
-
-Call `AUTO_TAP_Z` **after** `QUAD_GANTRY_LEVEL` (or `Z_TILT_ADJUST`), `G28 Z`, and `BED_MESH_CALIBRATE`, while the nozzle is still at probing temperature (`150 °C`), and **before** final hotend heating:
-
-```gcode
-# 1. Heat bed, chamber, and nozzle to safe probing temp (150C)
-# 2. Home, level gantry (QGL / Z_TILT), re-home Z, and mesh bed
-QUAD_GANTRY_LEVEL
-G28 Z
-BED_MESH_CALIBRATE
-
-# 3. Calibrate live Z-offset (compensating for chamber, plate & target nozzle temp)
-{% set EXTRUDER_TEMP = printer["gcode_macro START_PRINT"].extruder_target | float %}
-AUTO_TAP_Z TARGET_TEMP={EXTRUDER_TEMP}
-
-# 4. Heat nozzle to final print temperature, purge, and print
-M109 S{EXTRUDER_TEMP}
-```
-
----
-
-## Configuration Reference (`[tap_auto_z]`)
-
-| Option | Default | Description |
-| :--- | :---: | :--- |
-| `accel_chip` | `adxl345` | Klipper accelerometer object name (e.g. `adxl345`, `lis2dw`, `adxl345 hotend`). |
-| `probe_speed` | `8.0` | Probing descent speed in `mm/s` (`> 2.0`). `8.0` is recommended; `6.0` is a gentle fallback. |
-| `lift_speed` | `15.0` | Retract speed between taps (`mm/s`). |
-| `retract_dist` | `5.0` | Retract height between taps (`mm`, minimum `3.0`). Keep `>= 5.0` for clean baseline noise estimation. |
-| `warmup_taps` | `1` | Unmeasured seating taps run before sampling to settle the Tap linear rail. |
-| `samples` | `5` | Number of valid measurement passes to collect. |
-| `max_retries` | `3` | Additional passes allowed if individual passes are rejected for low SNR. |
-| `samples_tolerance` | `0.025` | Max allowed spread (`mm`) across `z_bed` samples (auto-trims 1 high + 1 low when `>= 5` samples). |
-| `cutoff_hz` | `50.0` | Zero-phase low-pass filter cutoff frequency (`Hz`). |
-| `min_travel` | `0.15` | Lower bound of the impact search window before `t_tap` (`mm`). |
-| `max_travel` | `1.50` | Upper bound of the impact search window before `t_tap` (`mm`). |
-| `min_snr` | `6.0` | Minimum required impact SNR (`peak / baseline_std`) to accept a pass. |
-| `max_deviation` | `0.25` | Safety gate (`mm`): refuses to auto-apply if `|live_gcode_delta| > max_deviation` (override with `FORCE=1`). |
-| `z_adjust` | `0.0` | User squish offset (`mm`, `SET_GCODE_OFFSET` sign: negative = closer to bed). |
-| `probe_temp` | `150.0` | Nozzle temperature (`°C`) used during probing. |
-| `thermal_expansion_coeff` | `0.0` | Linear hotend thermal expansion coefficient (`mm/°C`, e.g., `0.000279`). Set `0.0` to disable. |
-
----
+   Healthy means: SNR at least 6.0, spread no more than 0.025 mm, and the correction within 0.25 mm of your saved offset. Outside those gates, nothing is applied and a warning is printed instead.
 
 ## Optional: Measure Your Own `thermal_expansion_coeff`
 
@@ -189,111 +126,43 @@ M109 S{EXTRUDER_TEMP}
 
 Only if you are chasing the last few microns on *your* specific hotend, an automated ladder is included: `CALIBRATE_TAP_THERMAL` runs a bracketed 150 → 200 → 250 → 300 → 150 °C sequence on bare spring steel, corrects for frame drift, fits the slope, and prints the exact `thermal_expansion_coeff` line to paste into your config. It is safety-gated (`CONFIRM=1` after a checklist) and always cools the hotend down afterwards. Full details: [docs/CALIBRATION_GUIDE.md](docs/CALIBRATION_GUIDE.md) §3.
 
-## G-Code Command Reference
+## Toolhead Board Test Status
 
-```gcode
-TAP_AUTO_Z_CALIBRATE [SPEED=<mm/s>] [SAMPLES=<n>] [WARMUP=<n>] [Z_ADJUST=<mm>]
-                     [TARGET_TEMP=<C>] [APPLY=<0|1>] [SAVE=<0|1>]
-                     [FORCE=<0|1>] [FAIL_ON_ERROR=<0|1>]
-```
+| Board | Onboard Accelerometer | Status |
+| :--- | :--- | :--- |
+| BigTreeTech EBB SB2209 CAN V1.0 (RP2040) | ADXL345 | Tested on the project printer |
+| BigTreeTech EBB36 | ADXL345 on the versions that include it | Not yet reported |
+| BigTreeTech EBB SB2209 USB | LIS2DW | Not yet tested |
+| LDO Nitehawk-SB | ADXL345 | Not yet reported |
+| Fly SB2040 (Mellow), earlier version | ADXL345 | Not yet reported |
+| Fly SB2040 V3 (Mellow) | LIS2DW | Not yet tested |
+| FYSETC SB CAN ToolHead | ADXL345 | Not yet reported |
 
-- **`APPLY=0` (default):** Dry-run mode — measures and prints diagnostics without changing `SET_GCODE_OFFSET`.
-- **`APPLY=1`:** Applies `SET_GCODE_OFFSET Z=<live_gcode_delta> MOVE=0`.
-- **`SAVE=1`:** Stages `[probe] z_offset = base_z_offset` (excluding temporary print-temp expansion lift) for `SAVE_CONFIG`.
-- **`FORCE=1`:** Bypasses `samples_tolerance` and `max_deviation` safety aborts (use only after checking dry-run output).
-- **`FAIL_ON_ERROR=1`:** Raises a Klipper command error (halting `PRINT_START`) instead of falling back to the saved `z_offset` if calibration fails.
+A matching chip is not a test. Board revisions change, so check the accelerometer on your exact board.
 
-### Exposed Macro Status Variables
+## If Something Looks Wrong
 
-Accessible in Jinja2 macros via `printer["tap_auto_z"]`:
-`last_raw_travel`, `last_trigger_z`, `last_z_bed_mach`, `last_base_z_offset`, `last_thermal_comp`, `last_gcode_delta`, `last_snr`, `last_spread`.
+- **The new Python file did not load.** Restart the Klipper service, not `FIRMWARE_RESTART`.
+- **The offset was not applied.** Read the dry-run output. A dirty nozzle, or a saved `[probe] z_offset` far from the measured travel, can stop it from applying.
+- **The first layer looks rippled or over-squished in the interior, with near-nominal edges.** Check both the slicer's first-layer flow (including the outer perimeter line width) and `z_adjust` — over-extrusion and a low offset can look similar, and edges alone do not separate them.
 
----
+More checks are in [docs/CALIBRATION_GUIDE.md](docs/CALIBRATION_GUIDE.md).
 
-## FAQ (Frequently Asked Questions)
+## For Technical Readers
 
-### Should `[probe] z_offset` in `printer.cfg` be zeroed?
-**No — keep your normal, roughly accurate negative `[probe] z_offset` (e.g., `-0.50` to `-0.70`) in `printer.cfg`.** Setting `[probe] z_offset: 0.0` causes three problems:
-1. **Safety fallback:** When `FAIL_ON_ERROR=0` (default), if a calibration run is rejected due to a dirty nozzle or fan vibration, `tap_auto_z` safely falls back to your saved `[probe] z_offset`. If it were `0.0`, Klipper would treat the optical trigger height as the bed surface and drive the nozzle `~0.5–0.6 mm` into the plate.
-2. **`max_deviation` guard:** The module intentionally blocks any auto-applied `live_gcode_delta` larger than `max_deviation` (`0.25 mm`). With `[probe] z_offset: 0.0`, the required delta equals your entire Tap travel (`-0.50` to `-0.70 mm`), triggering the safety abort on every print.
-3. **Clean `G28 Z` / QGL / meshing clearance:** Keeping `[probe] z_offset` within `~0.15 mm` of your typical Tap travel keeps `G28 Z`, QGL, and `BED_MESH_CALIBRATE` close to true `Z = 0` and keeps your live `SET_GCODE_OFFSET Z` adjustments small and easy to audit.
+The method, the signal processing, the timing, and the validation tables are in the technical report:
 
-*Best practice:* Run a dry run + paper check on your primary build plate, then either keep your existing tuned offset or run `TAP_AUTO_Z_CALIBRATE APPLY=1 SAVE=1 FORCE=1` + `SAVE_CONFIG` **once** to seed a close baseline. Thereafter, only use `APPLY=1` in `PRINT_START`.
+[Voron Tap Auto-Z Technical Report](https://gist.github.com/Solaris3D/ed3dbfda74905a0e93633bd55b5b5782)
 
----
+That report is a preliminary evaluation on one printer. It is not a claim that every Tap, board, or Klipper version has been tested. The report's appendix carries the full configuration reference, the G-code command reference, and the extended FAQ.
 
-### How does ADXL/MCU clock lag affect deployment with other `ADXL345` / `LIS2DW` / `MPU9250` sensors (or multi-MCU setups)?
-Our validation could not resolve the ADXL/MCU clock lag: on an EBB SB2209 RP2040 where the `ADXL345` and Voron Tap optical switch share the same toolhead MCU, the fit gives `t_lag = +0.089 ± 0.575 ms` — consistent with zero within uncertainty, and unresolved (see the paper). Here is what changes on other hardware combinations:
+The configuration options also stay in [`config/tap_auto_z.cfg`](config/tap_auto_z.cfg), commented. The three values in step 4 of Install are the ones to check.
 
-| Setup / Sensor | Sample Rate | Expected Timing / Filter Lag | Impact at `8 mm/s` | Recommended Action |
-| :--- | :---: | :---: | :---: | :--- |
-| **Same-MCU `ADXL345`** *(tested: EBB SB2209 CAN V1.0 (RP2040))* | `3200 Hz` | Fit `+0.089 ± 0.575 ms` — consistent with zero, unresolved | `< 5 µm` within fit uncertainty | Tested on the project printer (`z_adjust: 0.0`) |
-| **Cross-MCU `ADXL345`** *(Tap on mainboard, ADXL on toolhead MCU)* | `3200 Hz` | `< 0.2–0.5 ms` *(Klipper `clocksync`)* | `~2–4 µm` | Negligible; works out of the box |
-| **`LIS2DW12`** *(e.g. BTT EBB2209 USB / newer boards — UNTESTED, figures are estimates)* | `1600 Hz` | `~0.6–1.3 ms` *(1–2 sample internal ODR filter)* | `~5–10 µm` | Run the 30-second speed sweep below; adjust `z_adjust` only if needed |
-| **`MPU9250` / `MPU6050`** *(I2C toolhead boards — UNTESTED, figures are estimates)* | `1000–4000 Hz` | `~1–4 ms` *(depends on on-chip DLPF config)* | `~8–32 µm` | Run the speed sweep + paper check; lock `probe_speed: 8.0` and absorb constant lag via `z_adjust` |
-| **Host Linux SPI (`rpi` MCU)** | `3200 Hz` | Small OS scheduling jitter | Low–moderate | Monitor `spread`; prefer toolhead MCU SPI if spread exceeds `0.015 mm` |
+## Compatibility Reports
 
-**How to test any sensor in 30 seconds:** Run `TAP_AUTO_Z_CALIBRATE SPEED=6` and `TAP_AUTO_Z_CALIBRATE SPEED=8` back-to-back at stable temperature. Because $\text{travel}_{\text{meas}}(v) = D_{\text{true}} - v \cdot t_{\text{lag}}$:
-- If both speeds match within `~0.005 mm`, your sensor has effectively zero timing lag.
-- If `SPEED=8` reads consistently shorter than `SPEED=6`, your sensor's internal filter adds a fixed group delay (`t_lag > 0`). Because that delay is constant at a fixed speed, locking `probe_speed: 8.0` and dialing a single small positive `z_adjust` (verified with a feeler gauge or paper check) cancels it permanently across all temperatures and plates.
+If you try this, an issue with the result is useful, including a result that did not work. Please include the toolhead board and revision, the accelerometer, the Tap revision, the Klipper version, and the printer.
 
----
-
-### Where must the accelerometer be mounted?
-It **must be rigidly mounted to the moving Tap carriage/toolhead** (for example, the onboard accelerometer on an EBB SB2209, EBB36, Nitehawk-SB, or Fly SB2040). The detector measures the upward deceleration pulse of the *toolhead stopping abruptly on the bed* while the X-carriage continues moving down to trigger the optical switch. An accelerometer mounted on the fixed X-carriage behind the Tap rail (or on the frame) will not see the contact deceleration pulse.
-
----
-
-### Will probing at `8 mm/s` damage my build plate, nozzle, or Tap rail?
-No. Voron Tap's contact force is governed by the magnetic breakaway preload (`~600–800 g`), not stepper motor torque—once the nozzle touches the bed and overcomes magnet holding force, the toolhead lifts smoothly on its MGN rail. `8 mm/s` is well within normal Tap probing speeds and produces zero dimpling on textured PEI or bare steel at `150 °C`. If you print on softer surfaces (smooth PEI, Garolite/G10) or use soft brass nozzles, `probe_speed: 6.0` reduces impact speed by 25% while keeping `13–17σ` SNR.
-
----
-
-### Which probes and printer kinematics are supported?
-- **Supported probes:** Printed Voron Tap, CNC Tap (ChaoticLab, Vitalii, FYSETC, etc.), Voron Boop, and any other nozzle-contact probe where the nozzle contacts the bed first and a switch triggers after `0.15–1.50 mm` of carriage lift.
-- **Not supported:** Non-contact or offset probes (`Beacon`, `Cartographer`, inductive probes, `Klicky`, `Euclid`, `BLTouch`), because the probe triggers before the nozzle impacts the bed.
-- **Supported kinematics:** Both **Voron 2.4** (flying gantry) and **Voron Trident** (3-leadscrew bed) work cleanly—relative nozzle-to-bed impact produces the same upward deceleration impulse on the toolhead accelerometer.
-
----
-
-### What happens if filament ooze or debris is stuck to the nozzle?
-Soft filament at `150 °C` cushions the impact (lowering SNR) and squishes inconsistently across passes (increasing `spread`). Always retract `1–2 mm` at print end and run a nozzle wipe/brush before `AUTO_TAP_Z`. If debris is still present, `min_snr` and `samples_tolerance` (`0.025 mm`) act as a built-in dirty-nozzle detector and refuse to apply a corrupted offset.
-
----
-
-### Does `voron-tap-auto-z` work with `BED_MESH_CALIBRATE ADAPTIVE=1` or KAMP?
-**Yes**, provided `[bed_mesh]` defines `zero_reference_position` at the exact X/Y where `AUTO_TAP_Z` probes (e.g., `150, 150`). Klipper's native `BED_MESH_CALIBRATE ADAPTIVE=1` preserves `zero_reference_position`, guaranteeing `mesh_z(150, 150) == 0.000` so there is zero double-counting between the bed mesh and `SET_GCODE_OFFSET Z`. If you use a legacy third-party KAMP macro that relocates the zero reference to the center of the printed object, switch to Klipper's native `ADAPTIVE=1` or run `AUTO_TAP_Z` before meshing.
-
----
-
-### Should `AUTO_TAP_Z` run before or after `BED_MESH_CALIBRATE`?
-**After `QUAD_GANTRY_LEVEL` (or `Z_TILT_ADJUST`), `G28 Z`, and `BED_MESH_CALIBRATE`** (with `zero_reference_position` matching `AUTO_TAP_Z`). Bed meshing takes 1–2 minutes during which the chamber and gantry can still settle slightly; running `AUTO_TAP_Z` right before final nozzle heating captures the freshest thermal equilibrium immediately before the first layer.
-
----
-
-### Should I use `SAVE=1` in `PRINT_START`?
-**No.** Always use `APPLY=1` (and `SAVE=0`) in `PRINT_START`. Mechanical Tap travel changes dynamically with chamber temperature and build plate (`0.48 mm` on bare steel vs. `0.61 mm` on hot textured PEI), and `SAVE_CONFIG` restarts Klipper (which would abort a running print). Only use `SAVE=1` interactively if you want to update your baseline `[probe] z_offset` once.
-
----
-
-### How much time does it add to `PRINT_START`, and can it cause CAN bus "Timer too close" errors?
-- **Time:** 1 warmup tap + 5 measured passes at `8 mm/s` with `5 mm` retract adds only **~12–15 seconds** to `PRINT_START`.
-- **CAN bus & CPU load:** Accelerometer streaming runs for `< 1.2 seconds` per pass during a single slow Z-only move (never overlapping with XY printing or bed meshing), and the pure-Python `<50 Hz` filter finishes in `< 20 ms` on the host. Standard `1 Mbps` CAN setups with `txqueuelen 1024` handle it cleanly.
-
----
-
-### Why do I see center ripples on smooth/bare steel when my perimeter thickness is exact?
-Check your slicer's **`First layer flow ratio`**. Profiles tuned for deep textured PEI often boost first-layer flow to `1.15–1.20`, which adds `+15–20%` surplus plastic volume (`+0.050 mm` on a `0.25 mm` first layer). Textured PEI valleys hide that surplus, while flat smooth PEI or bare steel forces it upward into plowed fish-scale waves—mimicking a too-low Z-offset even when nozzle height is physically exact. Test at **`First layer flow ratio = 1.00`** before adjusting `z_adjust`.
-
----
-
-## Troubleshooting
-
-- **`Low impact SNR (< 6.0)`:** Increase `SPEED` to `8.0` (or `10.0`), silence the part-cooling fan (`M107`), and confirm the accelerometer is rigidly mounted to the moving Tap carriage.
-- **`Delta exceeds max_deviation`:** Your saved `[probe] z_offset` in `printer.cfg` is more than `0.25 mm` away from actual mechanical travel. Verify with a dry run + paper check, then run `TAP_AUTO_Z_CALIBRATE APPLY=1 SAVE=1 FORCE=1` followed by `SAVE_CONFIG` once to bring your saved baseline close.
-- **Klipper did not pick up edits to `tap_auto_z.py`:** Restart the **Klipper service** (`sudo systemctl restart klipper`), not `FIRMWARE_RESTART`.
-
----
+If you make a toolhead board and want this checked against your revision, the same issue is enough to start. A board to test on, or notes on how that accelerometer is sampled, would make the check possible. A row in the table means only what its status says.
 
 ## Uninstall
 
@@ -304,4 +173,4 @@ cd ~/voron-tap-auto-z
 
 ## License
 
-Licensed under the [GNU General Public License v3.0](LICENSE) to match Klipper's licensing terms.
+Licensed under the [GNU General Public License v3.0](LICENSE), to match Klipper.
