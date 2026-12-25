@@ -1,38 +1,59 @@
-#!/bin/bash
-# Voron Tap Auto-Z — uninstall script
-# Removes the tap_auto_z.py symlink and the Moonraker Update Manager block.
-set -e
+#!/usr/bin/env bash
+set -euo pipefail
 
-KLIPPER_EXTRAS="${HOME}/klipper/klippy/extras"
-MOONRAKER_CONF="${HOME}/printer_data/config/moonraker.conf"
-MODULE_DST="${KLIPPER_EXTRAS}/tap_auto_z.py"
+KLIPPER_DIR="${HOME}/klipper"
+KLIPPER_SERVICE="klipper"
+SKIP_RESTART=0
 
-if [ -L "${MODULE_DST}" ]; then
-    rm "${MODULE_DST}"
-    echo "Removed ${MODULE_DST}"
+usage() {
+    cat <<EOF
+Usage: $(basename "$0") [OPTIONS]
+
+Options:
+  -k, --klipper-dir PATH   Path to Klipper repo (default: ~/klipper)
+  -s, --service NAME       Klipper systemd service name (default: klipper)
+      --no-restart         Do not restart the Klipper service automatically
+  -h, --help               Show this help message
+EOF
+}
+
+while [[ $# -gt 0 ]]; do
+    case "$1" in
+        -k|--klipper-dir) KLIPPER_DIR="$2"; shift 2 ;;
+        -s|--service)     KLIPPER_SERVICE="$2"; shift 2 ;;
+        --no-restart)     SKIP_RESTART=1; shift ;;
+        -h|--help)        usage; exit 0 ;;
+        *) echo "Unknown option: $1" >&2; usage; exit 1 ;;
+    esac
+done
+
+DST_PY="${KLIPPER_DIR}/klippy/extras/tap_auto_z.py"
+
+echo "=== voron-tap-auto-z Uninstaller ==="
+
+if [[ -L "${DST_PY}" || -f "${DST_PY}" ]]; then
+    echo "Removing ${DST_PY}"
+    rm -f "${DST_PY}"
 else
-    echo "No tap_auto_z.py symlink found — nothing to remove."
+    echo "Module ${DST_PY} not found; nothing to remove."
 fi
 
-# Remove the [update_manager tap_auto_z] block from moonraker.conf
-if [ -f "${MOONRAKER_CONF}" ] && grep -q "^\[update_manager tap_auto_z\]" "${MOONRAKER_CONF}"; then
-    python3 - "${MOONRAKER_CONF}" <<'PYEOF'
-import sys, re
-path = sys.argv[1]
-with open(path) as f:
-    text = f.read()
-# Remove the tap_auto_z update_manager section: header + following key lines
-# until the next section header (or EOF).
-pattern = re.compile(r'^\[update_manager tap_auto_z\]\n(?:^(?!\[[^\]]+\]).*\n?)*', re.M)
-new_text, n = pattern.subn('', text, count=1)
-# Collapse 3+ consecutive blank lines left behind into 2.
-new_text = re.sub(r'\n{3,}', '\n\n', new_text)
-with open(path, 'w') as f:
-    f.write(new_text)
-print(f"Removed [update_manager tap_auto_z] from {path}" if n else "Block not found.")
-PYEOF
-else
-    echo "No [update_manager tap_auto_z] block found — nothing to remove."
+if [[ "${SKIP_RESTART}" -eq 0 ]]; then
+    if command -v systemctl >/dev/null 2>&1 && systemctl list-unit-files "${KLIPPER_SERVICE}.service" >/dev/null 2>&1; then
+        echo "Restarting ${KLIPPER_SERVICE} service..."
+        if [[ "${EUID}" -eq 0 ]]; then
+            systemctl restart "${KLIPPER_SERVICE}"
+        else
+            sudo systemctl restart "${KLIPPER_SERVICE}"
+        fi
+    fi
 fi
 
-echo "Done. Restart Klipper to unload tap_auto_z."
+cat <<EOF
+
+Uninstall complete.
+Remember to remove:
+  - [include tap_auto_z.cfg] from printer.cfg
+  - AUTO_TAP_Z calls from your PRINT_START macro
+  - [update_manager voron_tap_auto_z] from moonraker.conf (if added)
+EOF
