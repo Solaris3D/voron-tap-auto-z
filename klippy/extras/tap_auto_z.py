@@ -442,8 +442,8 @@ class TapAutoZ:
         kin = toolhead.get_kinematics()
         kin_status = kin.get_status(curtime)
         if 'x' not in kin_status['homed_axes'] or \
-                'y' not in kin_status['homed_axes'] or \
-                'z' not in kin_status['homed_axes']:
+           'y' not in kin_status['homed_axes'] or \
+           'z' not in kin_status['homed_axes']:
             raise gcmd.error("Must home XYZ before TAP_AUTO_Z_CALIBRATE")
 
         # Warn if gantry leveling has not been applied or an active bed mesh
@@ -474,14 +474,14 @@ class TapAutoZ:
                 mesh = (bed_mesh.get_mesh()
                         if hasattr(bed_mesh, 'get_mesh') else None)
                 if mesh is not None and hasattr(mesh, 'calc_z'):
-                mesh_z = mesh.calc_z(cur_pos[0], cur_pos[1])
-                if abs(mesh_z) > 0.001:
-                    gcmd.respond_info(
-                        "WARNING: TAP_AUTO_Z: Active bed_mesh '%s' adds "
-                        "%+.4f mm at (%.1f, %.1f); calibrate at "
-                        "zero_reference_position or clear mesh first."
-                        % (profile_name, mesh_z, cur_pos[0], cur_pos[1])
-                    )
+                    mesh_z = mesh.calc_z(cur_pos[0], cur_pos[1])
+                    if abs(mesh_z) > 0.001:
+                        gcmd.respond_info(
+                            "WARNING: TAP_AUTO_Z: Active bed_mesh '%s' adds "
+                            "%+.4f mm at (%.1f, %.1f); calibrate at "
+                            "zero_reference_position or clear mesh first."
+                            % (profile_name, mesh_z, cur_pos[0], cur_pos[1])
+                        )
                 else:
                     gcmd.respond_info(
                         "WARNING: TAP_AUTO_Z: Active bed_mesh '%s' is loaded; "
@@ -554,8 +554,8 @@ class TapAutoZ:
                 toolhead.wait_moves()
 
             while (over_temp_abort is None and
-                    len(valid_results) < n_samples and
-                    attempts < max_attempts):
+                   len(valid_results) < n_samples and
+                   attempts < max_attempts):
                 attempts += 1
                 self._prepare_probe_pass(mcu_probe)
                 epos = None
@@ -590,7 +590,7 @@ class TapAutoZ:
                     finally:
                         aclient.finish_measurements()
                         
-                        samples = aclient.get_samples()
+                    samples = aclient.get_samples()
                 finally:
                     self._finish_probe_pass(mcu_probe)
                     
@@ -702,23 +702,23 @@ class TapAutoZ:
                 med_trig_z = _median(trig_zs_t)
                 med_snr = _median(snrs_t)
                 trimmed = True
-            gcmd.respond_info(
-                "TAP_AUTO_Z: Trimmed min/max outliers from %d passes "
-                "(raw spread=%.4f mm -> trimmed spread=%.4f mm)"
-                % (len(z_beds), raw_spread, spread)
-            )
-        if spread > self.samples_tolerance and not force:
-            msg = (
-                "TAP_AUTO_Z: Spread %.4f mm exceeds tolerance %.4f mm "
-                "(rejected=%d, trimmed=%s). Check nozzle cleanliness. "
-                "Keeping configured offset."
-                % (
-                    spread, self.samples_tolerance,
-                    rejected_count, "yes" if trimmed else "no",
+                gcmd.respond_info(
+                    "TAP_AUTO_Z: Trimmed min/max outliers from %d passes "
+                    "(raw spread=%.4f mm -> trimmed spread=%.4f mm)"
+                    % (len(z_beds), raw_spread, spread)
                 )
-            )
-            self._abort_or_fallback(gcmd, msg, fail_on_error, apply_offset)
-            return
+            if spread > self.samples_tolerance and not force:
+                msg = (
+                    "TAP_AUTO_Z: Spread %.4f mm exceeds tolerance %.4f mm "
+                    "(rejected=%d, trimmed=%s). Check nozzle cleanliness. "
+                    "Keeping configured offset."
+                    % (
+                        spread, self.samples_tolerance,
+                        rejected_count, "yes" if trimmed else "no",
+                    )
+                )
+                self._abort_or_fallback(gcmd, msg, fail_on_error, apply_offset)
+                return
 
         # Speed/drift delta between this fast probe trigger and G28 Z reference
         probe_err = med_trig_z - configured_z_offset
@@ -751,7 +751,7 @@ class TapAutoZ:
                     )
                 )
             elif (measured_probe_temp is None and
-                    self.thermal_expansion_coeff > 0.0):
+                  self.thermal_expansion_coeff > 0.0):
                 gcmd.respond_info(
                     "WARNING: TAP_AUTO_Z: Live extruder temperature "
                     "unavailable; using configured probe_temp %.1fC."
@@ -761,16 +761,16 @@ class TapAutoZ:
                 max(0.0, effective_target_temp - ref_temp)
                 * self.thermal_expansion_coeff
             )
-        if (effective_target_temp > ref_temp and
-                self.thermal_expansion_coeff == 0.0):
-            gcmd.respond_info(
-                "NOTICE: TAP_AUTO_Z: thermal_expansion_coeff=0.0; "
-                "no hotend thermal lift applied for %.1fC -> %.1fC."
-                % (ref_temp, effective_target_temp)
-            )
+            if (effective_target_temp > ref_temp and
+                    self.thermal_expansion_coeff == 0.0):
+                gcmd.respond_info(
+                    "NOTICE: TAP_AUTO_Z: thermal_expansion_coeff=0.0; "
+                    "no hotend thermal lift applied for %.1fC -> %.1fC."
+                    % (ref_temp, effective_target_temp)
+                )
 
         gcode_delta = med_z_bed + z_adjust + thermal_comp
-        
+
         # Enforce max_deviation BEFORE updating self.last_* so aborted runs
         # never pollute exposed status fields or leave stale live offsets.
         if abs(gcode_delta) > self.max_deviation and not force:
