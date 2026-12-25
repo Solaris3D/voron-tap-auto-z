@@ -678,14 +678,14 @@ class TapAutoZ:
         trig_zs = [r['trig_z'] for r in valid_results]
         z_beds = [r['z_bed_mach'] for r in valid_results]
         snrs = [r['snr'] for r in valid_results]
-        
+
         med_travel = _median(travels)
         med_trig_z = _median(trig_zs)
         med_z_bed = _median(z_beds)
         med_snr = _median(snrs)
         spread = max(z_beds) - min(z_beds)
         trimmed = False
-        
+
         if len(z_beds) >= 2 and spread > self.samples_tolerance:
             raw_spread = spread
             if len(z_beds) >= 5:
