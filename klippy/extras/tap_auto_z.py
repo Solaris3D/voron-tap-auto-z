@@ -32,29 +32,53 @@ def _median(vals):
 
 
 def _zero_phase_lowpass(vals, fs, cutoff_hz=50.0, passes=2):
-    """Pure-Python zero-phase low-pass filter (no scipy/numpy required)."""
+    """Pure-Python zero-phase low-pass smoother (no scipy/numpy required).
+
+    Applies ``passes`` forward-backward iterations of a 1st-order exponential
+    moving average (EMA):
+        y_f[i] = y_f[i-1] + alpha * (y[i] - y_f[i-1])
+        alpha = dt / (rc + dt),  rc = 1 / (2 * pi * cutoff_hz)
+
+    Note on true bandwidth: ``passes=2`` cascades four identical 1-pole EMA
+    sections (|H(f)| = |H_1(f)|^4). At fs=3200 Hz with default cutoff_hz=50.0,
+    exact discrete evaluation yields an actual -3 dB corner of 20.8 Hz
+    (20.76 Hz) and -12.87 dB attenuation at 50 Hz (not a 50 Hz Butterworth).
+
+    Symmetric reflection padding is applied at both ends prior to filtering to
+    suppress backward-pass endpoint ringing transients.
+    """
     n = len(vals)
     if n < 4:
         return list(vals)
     dt = 1.0 / fs
     rc = 1.0 / (2.0 * math.pi * cutoff_hz)
     alpha = dt / (rc + dt)
-    y = list(vals)
+
+    # Mirror-reflect endpoints (~5 time constants) to prevent ringing spikes at
+    # t_filt_end from leaking backward into the impact search window.
+    pad = min(n - 1, max(16, int(round(5.0 * rc * fs))))
+    y0 = vals[0]
+    yn = vals[-1]
+    left_pad = [2.0 * y0 - vals[i] for i in range(pad, 0, -1)]
+    right_pad = [2.0 * yn - vals[n - 1 - i] for i in range(1, pad + 1)]
+    y = left_pad + list(vals) + right_pad
+    m = len(y)
+
     for _ in range(passes):
-        yf = [0.0] * n
+        yf = [0.0] * m
         acc = y[0]
         yf[0] = acc
-        for i in range(1, n):
+        for i in range(1, m):
             acc += alpha * (y[i] - acc)
             yf[i] = acc
-        yb = [0.0] * n
+        yb = [0.0] * m
         acc = yf[-1]
         yb[-1] = acc
-        for i in range(n - 2, -1, -1):
+        for i in range(m - 2, -1, -1):
             acc += alpha * (yf[i] - acc)
             yb[i] = acc
         y = yb
-    return y
+    return y[pad:pad + n]
 
 
 class _TimingEndstopProxy:
@@ -93,6 +117,8 @@ class TapAutoZ:
         self.samples_tolerance = config.getfloat(
             'samples_tolerance', 0.025, above=0.0
         )
+        # Nominal single-pole EMA parameter (actual 4-pole -3 dB corner is
+        # 20.8 Hz at fs=3200 Hz when cutoff_hz=50.0 and passes=2).
         self.cutoff_hz = config.getfloat('cutoff_hz', 50.0, above=5.0)
         self.min_travel = config.getfloat('min_travel', 0.15, above=0.0)
         self.max_travel = config.getfloat(
@@ -105,13 +131,36 @@ class TapAutoZ:
         #   negative = closer to bed / more squish, positive = higher)
         self.z_adjust = config.getfloat('z_adjust', 0.0)
 
-        # Optional linear hotend thermal expansion compensation (mm / deg C)
+        # Optional linear hotend thermal expansion compensation (mm / deg C).
+        # Must remain 0.0 by default in code; user-calibrated values belong in
+        # tap_auto_z.cfg / printer.cfg only.
         self.probe_temp = config.getfloat('probe_temp', 150.0, minval=0.0)
+        self.max_probe_temp = config.getfloat(
+            'max_probe_temp', self.probe_temp + 5.0, minval=0.0
+        )
+        self.probe_temp_tolerance = config.getfloat(
+            'probe_temp_tolerance', 10.0, above=0.0
+        )
         self.thermal_expansion_coeff = config.getfloat(
             'thermal_expansion_coeff', 0.0, minval=0.0
         )
 
+        # Minimum stationary |az| (mm/s^2) expected for a properly mapped Z axis
+        # (1 g = 9806.65 mm/s^2; threshold ~0.51 g catches wrong axes_map).
+        self.min_gravity_accel = config.getfloat(
+            'min_gravity_accel', 5000.0, minval=0.0
+        )
+
         # Exposed status fields for macros / UI
+        self._reset_last_status()
+
+        self.gcode.register_command(
+            'TAP_AUTO_Z_CALIBRATE',
+            self.cmd_TAP_AUTO_Z_CALIBRATE,
+            desc="Calibrate Voron Tap Z-offset via onboard accelerometer"
+        )
+
+    def _reset_last_status(self):
         self.last_raw_travel = None
         self.last_trigger_z = None
         self.last_z_bed_mach = None
@@ -120,12 +169,8 @@ class TapAutoZ:
         self.last_gcode_delta = None
         self.last_snr = None
         self.last_spread = None
-
-        self.gcode.register_command(
-            'TAP_AUTO_Z_CALIBRATE',
-            self.cmd_TAP_AUTO_Z_CALIBRATE,
-            desc="Calibrate Voron Tap Z-offset via onboard accelerometer"
-        )
+        self.last_rejected = None
+        self.last_trimmed = None
 
     def get_status(self, eventtime):
         return {
@@ -137,10 +182,75 @@ class TapAutoZ:
             'last_gcode_delta': self.last_gcode_delta,
             'last_snr': self.last_snr,
             'last_spread': self.last_spread,
+            'last_rejected': self.last_rejected,
+            'last_trimmed': self.last_trimmed,
         }
 
+    def _get_extruder_temp(self, toolhead, curtime):
+        extruder = None
+        if hasattr(toolhead, 'get_extruder'):
+            try:
+                extruder = toolhead.get_extruder()
+            except Exception:
+                extruder = None
+        if extruder is None:
+            extruder = self.printer.lookup_object('extruder', None)
+        if extruder is None:
+            return None
+        try:
+            st = extruder.get_status(curtime)
+            if isinstance(st, dict) and 'temperature' in st:
+                return float(st['temperature'])
+        except Exception:
+            pass
+        return None
+
+    def _prepare_probe_pass(self, mcu_probe):
+        """Ensure Klipper's [probe] activate_gcode executes across v0.12-0.14+."""
+        if hasattr(mcu_probe, '_probe_prepare'):
+            # Klipper 0.14+: ProbeEndstopWrapper._probe_prepare() runs activate_gcode
+            mcu_probe._probe_prepare()
+        elif hasattr(mcu_probe, 'probe_prepare'):
+            # Klipper 0.12/0.13: ProbeEndstopWrapper.probe_prepare(hmove)
+            mcu_probe.probe_prepare(None)
+        elif hasattr(mcu_probe, 'activate_gcode'):
+            # Defensive fallback for custom probe wrappers
+            mcu_probe.activate_gcode.run_gcode_from_command()
+
+    def _finish_probe_pass(self, mcu_probe):
+        """Ensure Klipper's [probe] deactivate_gcode executes across v0.12-0.14+."""
+        if hasattr(mcu_probe, '_probe_finish'):
+            mcu_probe._probe_finish()
+        elif hasattr(mcu_probe, 'probe_finish'):
+            mcu_probe.probe_finish(None)
+        elif hasattr(mcu_probe, 'deactivate_gcode'):
+            mcu_probe.deactivate_gcode.run_gcode_from_command()
+
+    def _abort_or_fallback(self, gcmd, msg, fail_on_error, apply_offset):
+        """Clear stale status and live Z offset on failed/aborted calibration."""
+        self._reset_last_status()
+        if apply_offset:
+            self.gcode.run_script_from_command("SET_GCODE_OFFSET Z=0.0 MOVE=0")
+            msg = msg + " Reset live SET_GCODE_OFFSET Z=0.0."
+        if fail_on_error:
+            raise gcmd.error(msg)
+        gcmd.respond_info("WARNING: " + msg)
+
+    def _dump_debug_csv(self, debug_path, seg_t, seg_raw, seg_lp, meta):
+        try:
+            with open(debug_path, 'w') as fh:
+                fh.write("# voron-tap-auto-z debug waveform dump\n")
+                for k in sorted(meta.keys()):
+                    fh.write("# %s=%s\n" % (k, meta[k]))
+                fh.write("t,az_raw,az_lp\n")
+                for t, zr, zl in zip(seg_t, seg_raw, seg_lp):
+                    fh.write("%.6f,%.3f,%.3f\n" % (t, zr, zl))
+            return None
+        except Exception as exc:
+            return str(exc)
+
     def _analyze_capture(self, samples, t_home_start, t_tap,
-                         probe_speed, max_z_accel):
+                         probe_speed, max_z_accel, debug_path=None):
         if len(samples) < 100:
             return None, "Insufficient accelerometer samples (%d)" % len(samples)
 
@@ -153,32 +263,53 @@ class TapAutoZ:
             return None, "Invalid accelerometer timestamps"
         fs = 1.0 / dt_med
 
-        # Auto-detect gravity orientation during stationary pre-move window
+        # Auto-detect gravity orientation during stationary pre-move window and
+        # verify Z-axis gravity magnitude to catch misconfigured axes_map.
         stat_z = [z for t, z in zip(times, az_raw) if t < (t_home_start - 0.02)]
         if len(stat_z) >= 20:
-            gravity_sign = 1.0 if _mean(stat_z) >= 0.0 else -1.0
+            stat_mean = _mean(stat_z)
         else:
-            gravity_sign = 1.0 if _mean(az_raw) >= 0.0 else -1.0
+            stat_mean = _mean(az_raw)
+        if self.min_gravity_accel > 0.0 and abs(stat_mean) < self.min_gravity_accel:
+            return None, (
+                "Low stationary Z gravity (|az|=%.0f < %.0f mm/s^2; "
+                "check [%s] axes_map)"
+                % (abs(stat_mean), self.min_gravity_accel, self.accel_chip_name)
+            )
+        gravity_sign = 1.0 if stat_mean >= 0.0 else -1.0
 
-        # Steady-descent window skipping Z acceleration ramp + settle margin
+        # Steady-descent window skipping Z acceleration ramp + settle margin.
+        # Extend t_filt_end to t_tap + 0.075 s (within the 0.08 s post-tap
+        # dwell) so backward-pass endpoints sit well past the impact window.
         t_accel = probe_speed / max(max_z_accel, 1.0)
         t_desc_start = t_home_start + t_accel + 0.08
         t_search_start = t_tap - (self.max_travel / probe_speed)
         t_search_end = t_tap - (self.min_travel / probe_speed)
-        t_filt_end = t_tap + 0.04
+        t_filt_end = t_tap + 0.075
 
         if t_search_start <= t_desc_start + 0.06:
             return None, "Descent window too short (increase retract_dist)"
 
         seg_t = []
+        seg_raw = []
         seg_z = []
         for t, z in zip(times, az_raw):
             if t_desc_start <= t <= t_filt_end:
                 seg_t.append(t)
+                seg_raw.append(z)
                 seg_z.append(z * gravity_sign)
 
         if len(seg_t) < 50:
             return None, "Too few descent samples (%d)" % len(seg_t)
+
+        # Reject captures with dropped SPI/CAN packets inside the analysis window
+        seg_dts = [seg_t[i + 1] - seg_t[i] for i in range(len(seg_t) - 1)]
+        max_gap = max(seg_dts) if seg_dts else 0.0
+        if max_gap > (3.0 * dt_med):
+            return None, (
+                "Accelerometer timestamp gap %.2f ms (dropped samples; "
+                "median dt=%.3f ms)" % (max_gap * 1000.0, dt_med * 1000.0)
+            )
 
         # Remove steady-descent DC mean strictly before impact search window
         base_z = [z for t, z in zip(seg_t, seg_z) if t < t_search_start]
@@ -202,22 +333,65 @@ class TapAutoZ:
         if noise_std <= 1e-6:
             return None, "Flat accelerometer signal (check SPI/CAN connection)"
 
-        # Locate peak upward deceleration inside [t_search_start, t_search_end]
-        best_val = None
-        best_t = None
-        for t, v in zip(seg_t, seg_lp):
-            if t_search_start <= t <= t_search_end:
-                if best_val is None or v > best_val:
-                    best_val = v
-                    best_t = t
+        # Locate peak upward deceleration strictly inside [t_search_start, t_search_end]
+        search_indices = [
+            i for i, t in enumerate(seg_t)
+            if t_search_start <= t <= t_search_end
+        ]
+        if len(search_indices) < 3:
+            return None, "Too few samples in impact search window"
 
-        if best_val is None:
-            return None, "No samples in impact search window"
+        best_idx = search_indices[0]
+        best_val = seg_lp[best_idx]
+        for i in search_indices[1:]:
+            if seg_lp[i] > best_val:
+                best_val = seg_lp[i]
+                best_idx = i
 
+        best_t = seg_t[best_idx]
         snr = best_val / noise_std
-        if snr < self.min_snr:
-            return None, "Low impact SNR (%.1f < %.1f)" % (snr, self.min_snr)
 
+        def _maybe_dump(status_str):
+            if debug_path:
+                self._dump_debug_csv(
+                    debug_path, seg_t, seg_raw, seg_lp,
+                    {
+                        'fs_hz': "%.2f" % fs,
+                        'cutoff_hz_param': "%.2f" % self.cutoff_hz,
+                        't_home_start': "%.6f" % t_home_start,
+                        't_tap': "%.6f" % t_tap,
+                        't_search_start': "%.6f" % t_search_start,
+                        't_search_end': "%.6f" % t_search_end,
+                        't_impact': "%.6f" % best_t,
+                        'gravity_sign': "%.1f" % gravity_sign,
+                        'stat_mean_mm_s2': "%.2f" % stat_mean,
+                        'base_mean_mm_s2': "%.2f" % base_mean,
+                        'noise_std_mm_s2': "%.2f" % noise_std,
+                        'peak_lp_mm_s2': "%.2f" % best_val,
+                        'snr': "%.2f" % snr,
+                        'status': status_str,
+                    }
+                )
+
+        # Reject window-edge clamping (peak must be a true interior local max)
+        if best_idx == search_indices[0] or best_idx == search_indices[-1]:
+            _maybe_dump("rejected_edge_clamped")
+            return None, (
+                "Impact peak clamped to search window edge "
+                "(dt=%.2f ms; check min_travel/max_travel or debris)"
+                % ((t_tap - best_t) * 1000.0)
+            )
+        if (seg_lp[best_idx] <= 0.0 or
+                (seg_lp[best_idx] == seg_lp[best_idx - 1] and
+                 seg_lp[best_idx] == seg_lp[best_idx + 1])):
+            _maybe_dump("rejected_flat_peak")
+            return None, "No distinct interior impact peak in search window"
+                     
+        if snr < self.min_snr:
+            _maybe_dump("rejected_low_snr")
+            return None, "Low impact SNR (%.1f < %.1f)" % (snr, self.min_snr)
+            
+        _maybe_dump("accepted")
         dt_contact = t_tap - best_t
         travel_mm = probe_speed * dt_contact
         return {
@@ -252,11 +426,12 @@ class TapAutoZ:
         n_samples = gcmd.get_int('SAMPLES', self.samples, minval=1)
         warmup_taps = gcmd.get_int('WARMUP', self.warmup_taps, minval=0)
         z_adjust = gcmd.get_float('Z_ADJUST', self.z_adjust)
-        target_temp = gcmd.get_float('TARGET_TEMP', self.probe_temp, minval=0.0)
+        target_temp = gcmd.get_float('TARGET_TEMP', None, minval=0.0)
         apply_offset = gcmd.get_int('APPLY', 0) != 0
         save_offset = gcmd.get_int('SAVE', 0) != 0
         force = gcmd.get_int('FORCE', 0) != 0
         fail_on_error = gcmd.get_int('FAIL_ON_ERROR', 0) != 0
+        debug_dump = gcmd.get_int('DEBUG_DUMP', 0) != 0
 
         toolhead = self.printer.lookup_object('toolhead')
         phoming = self.printer.lookup_object('homing')
@@ -267,12 +442,61 @@ class TapAutoZ:
         kin = toolhead.get_kinematics()
         kin_status = kin.get_status(curtime)
         if 'x' not in kin_status['homed_axes'] or \
-           'y' not in kin_status['homed_axes'] or \
-           'z' not in kin_status['homed_axes']:
+                'y' not in kin_status['homed_axes'] or \
+                'z' not in kin_status['homed_axes']:
             raise gcmd.error("Must home XYZ before TAP_AUTO_Z_CALIBRATE")
 
+        # Warn if gantry leveling has not been applied or an active bed mesh
+        # contributes a non-zero offset at the current XY calibration coordinate.
+        qgl = self.printer.lookup_object('quad_gantry_level', None)
+        if qgl is not None:
+            qgl_status = qgl.get_status(curtime)
+            if not qgl_status.get('applied', True):
+                gcmd.respond_info(
+                    "WARNING: TAP_AUTO_Z: quad_gantry_level is not applied; "
+                    "gantry tilt may bias Z calibration."
+                )
+        ztilt = self.printer.lookup_object('z_tilt', None)
+        if ztilt is not None:
+            ztilt_status = ztilt.get_status(curtime)
+            if not ztilt_status.get('applied', True):
+                gcmd.respond_info(
+                    "WARNING: TAP_AUTO_Z: z_tilt is not applied; "
+                    "bed tilt may bias Z calibration."
+                )
+
+        cur_pos = toolhead.get_position()
+        bed_mesh = self.printer.lookup_object('bed_mesh', None)
+        if bed_mesh is not None:
+            bm_status = bed_mesh.get_status(curtime)
+            profile_name = bm_status.get('profile_name', '')
+            if profile_name:
+                mesh = (bed_mesh.get_mesh()
+                        if hasattr(bed_mesh, 'get_mesh') else None)
+                if mesh is not None and hasattr(mesh, 'calc_z'):
+                mesh_z = mesh.calc_z(cur_pos[0], cur_pos[1])
+                if abs(mesh_z) > 0.001:
+                    gcmd.respond_info(
+                        "WARNING: TAP_AUTO_Z: Active bed_mesh '%s' adds "
+                        "%+.4f mm at (%.1f, %.1f); calibrate at "
+                        "zero_reference_position or clear mesh first."
+                        % (profile_name, mesh_z, cur_pos[0], cur_pos[1])
+                    )
+                else:
+                    gcmd.respond_info(
+                        "WARNING: TAP_AUTO_Z: Active bed_mesh '%s' is loaded; "
+                        "ensure calibration is at zero_reference_position."
+                        % profile_name
+                    )
+
         z_min = kin_status['axis_minimum'][2]
-        max_z_accel = getattr(kin, 'max_z_accel', 500.0)
+        max_z_accel = getattr(kin, 'max_z_accel', None)
+        if max_z_accel is None or max_z_accel <= 0.0:
+            max_z_accel = 100.0
+            gcmd.respond_info(
+                "NOTICE: TAP_AUTO_Z: max_z_accel unavailable on kinematics; "
+                "using conservative fallback %.1f mm/s^2." % max_z_accel
+            )
         _, _, configured_z_offset = probe.get_offsets()
 
         mcu_probe, mcu_endstop = self._resolve_probe_endstop(probe)
@@ -283,7 +507,6 @@ class TapAutoZ:
             )
 
         # Position safely above bed before tapping
-        cur_pos = toolhead.get_position()
         start_z = max(self.retract_dist, min(cur_pos[2], self.retract_dist + 2.0))
         toolhead.manual_move([None, None, start_z], self.lift_speed)
         toolhead.wait_moves()
@@ -291,6 +514,8 @@ class TapAutoZ:
         valid_results = []
         attempts = 0
         max_attempts = n_samples + self.max_retries
+        measured_probe_temp = None
+        over_temp_abort = None
 
         # Start probe session cleanly across Klipper 0.12 / 0.13 / 0.14+
         probe_session = None
@@ -300,58 +525,107 @@ class TapAutoZ:
             mcu_probe.multi_probe_begin()
 
         try:
-            # Optional seating tap(s) to settle linear rail before measurement
+            # Optional seating tap(s) to settle linear rail before measurement.
+            # Always run [probe] activate_gcode via _prepare_probe_pass() and
+            # enforce live max_probe_temp before descending to the bed.
             for _ in range(warmup_taps):
-                pos = toolhead.get_position()
-                pos[2] = z_min
-                epos = phoming.probing_move(mcu_endstop, pos, probe_speed)
+                self._prepare_probe_pass(mcu_probe)
+                try:
+                    now = self.printer.get_reactor().monotonic()
+                    actual_temp = self._get_extruder_temp(toolhead, now)
+                    if (actual_temp is not None and
+                            actual_temp > self.max_probe_temp and not force):
+                        over_temp_abort = (
+                            "TAP_AUTO_Z: Extruder temp %.1fC exceeds "
+                            "max_probe_temp %.1fC. Aborting to protect bed "
+                            "(use FORCE=1 to override)."
+                            % (actual_temp, self.max_probe_temp)
+                        )
+                        break
+                    pos = toolhead.get_position()
+                    pos[2] = z_min
+                    epos = phoming.probing_move(mcu_endstop, pos, probe_speed)
+                finally:
+                    self._finish_probe_pass(mcu_probe)
                 toolhead.manual_move(
                     [None, None, epos[2] + self.retract_dist],
                     self.lift_speed
                 )
                 toolhead.wait_moves()
 
-            while len(valid_results) < n_samples and attempts < max_attempts:
+            while (over_temp_abort is None and
+                    len(valid_results) < n_samples and
+                    attempts < max_attempts):
                 attempts += 1
-                toolhead.wait_moves()
-                toolhead.dwell(0.10)
-
-                aclient = accel_chip.start_internal_client()
-                proxy = _TimingEndstopProxy(mcu_endstop)
+                self._prepare_probe_pass(mcu_probe)
                 epos = None
+                samples = []
+                proxy = _TimingEndstopProxy(mcu_endstop)
                 try:
-                    toolhead.dwell(0.15)
-                    pos = toolhead.get_position()
-                    pos[2] = z_min
-                    epos = phoming.probing_move(proxy, pos, probe_speed)
-                    toolhead.dwell(0.08)
+                    now = self.printer.get_reactor().monotonic()
+                    actual_temp = self._get_extruder_temp(toolhead, now)
+                    if (actual_temp is not None and
+                            actual_temp > self.max_probe_temp and not force):
+                        over_temp_abort = (
+                            "TAP_AUTO_Z: Extruder temp %.1fC exceeds "
+                            "max_probe_temp %.1fC. Aborting to protect bed "
+                            "(use FORCE=1 to override)."
+                            % (actual_temp, self.max_probe_temp)
+                        )
+                        break
+                    if actual_temp is not None:
+                        measured_probe_temp = actual_temp
+                        
                     toolhead.wait_moves()
+                    toolhead.dwell(0.10)
+                    
+                    aclient = accel_chip.start_internal_client()
+                    try:
+                        toolhead.dwell(0.15)
+                        pos = toolhead.get_position()
+                        pos[2] = z_min
+                        epos = phoming.probing_move(proxy, pos, probe_speed)
+                        toolhead.dwell(0.08)
+                        toolhead.wait_moves()
+                    finally:
+                        aclient.finish_measurements()
+                        
+                        samples = aclient.get_samples()
                 finally:
-                    aclient.finish_measurements()
-
-                samples = aclient.get_samples()
-
+                    self._finish_probe_pass(mcu_probe)
+                    
                 if epos is not None:
                     toolhead.manual_move(
                         [None, None, epos[2] + self.retract_dist],
                         self.lift_speed
                     )
                     toolhead.wait_moves()
-
-                if epos is None or not proxy.trigger_time or not proxy.home_start_time:
+                    
+                if (epos is None or proxy.trigger_time is None or
+                        proxy.home_start_time is None):
                     gcmd.respond_info(
                         "TAP_AUTO_Z [%d/%d]: skipped (missing trigger timestamp)"
                         % (attempts, max_attempts)
                     )
                     continue
 
+                debug_path = (
+                    "/tmp/tap_auto_z_pass%d.csv" % attempts
+                    if debug_dump else None
+                )
                 res, err = self._analyze_capture(
                     samples,
                     proxy.home_start_time,
                     proxy.trigger_time,
                     probe_speed,
                     max_z_accel,
+                    debug_path=debug_path,
                 )
+                if debug_path is not None:
+                    gcmd.respond_info(
+                        "TAP_AUTO_Z [%d/%d]: dumped waveform to %s"
+                        % (attempts, max_attempts, debug_path)
+                    )
                 if err:
                     gcmd.respond_info(
                         "TAP_AUTO_Z [%d/%d]: rejected (%s)"
@@ -380,49 +654,71 @@ class TapAutoZ:
                 probe_session.end_probe_session()
             elif hasattr(mcu_probe, 'multi_probe_end'):
                 mcu_probe.multi_probe_end()
+                
+        if over_temp_abort is not None:
+            self._abort_or_fallback(
+                gcmd, over_temp_abort, fail_on_error, apply_offset
+            )
+            return
 
+        rejected_count = attempts - len(valid_results)
         if len(valid_results) < max(1, (n_samples + 1) // 2):
             msg = (
-                "TAP_AUTO_Z: Failed (%d/%d valid passes). "
-                "Keeping configured z_offset=%.4f"
-                % (len(valid_results), n_samples, configured_z_offset)
+                "TAP_AUTO_Z: Failed (%d/%d valid passes, %d rejected). "
+                "Keeping configured z_offset=%.4f."
+                % (
+                    len(valid_results), n_samples, rejected_count,
+                    configured_z_offset,
+                )
             )
-            if fail_on_error:
-                raise gcmd.error(msg)
-            gcmd.respond_info("WARNING: " + msg)
+            self._abort_or_fallback(gcmd, msg, fail_on_error, apply_offset)
             return
 
         travels = [r['travel_mm'] for r in valid_results]
         trig_zs = [r['trig_z'] for r in valid_results]
         z_beds = [r['z_bed_mach'] for r in valid_results]
         snrs = [r['snr'] for r in valid_results]
-
+        
         med_travel = _median(travels)
         med_trig_z = _median(trig_zs)
         med_z_bed = _median(z_beds)
         med_snr = _median(snrs)
         spread = max(z_beds) - min(z_beds)
-
-        if len(z_beds) >= 3 and spread > self.samples_tolerance:
+        trimmed = False
+        
+        if len(z_beds) >= 2 and spread > self.samples_tolerance:
+            raw_spread = spread
             if len(z_beds) >= 5:
-                ordered = sorted(valid_results, key=lambda r: r['z_bed_mach'])[1:-1]
+                ordered = sorted(
+                    valid_results, key=lambda r: r['z_bed_mach']
+                )[1:-1]
                 z_beds_t = [r['z_bed_mach'] for r in ordered]
                 travels_t = [r['travel_mm'] for r in ordered]
                 trig_zs_t = [r['trig_z'] for r in ordered]
+                snrs_t = [r['snr'] for r in ordered]
                 spread = max(z_beds_t) - min(z_beds_t)
                 med_z_bed = _median(z_beds_t)
                 med_travel = _median(travels_t)
                 med_trig_z = _median(trig_zs_t)
-            if spread > self.samples_tolerance and not force:
-                msg = (
-                    "TAP_AUTO_Z: Spread %.4f mm exceeds tolerance %.4f mm. "
-                    "Check nozzle cleanliness. Keeping configured offset."
-                    % (spread, self.samples_tolerance)
+                med_snr = _median(snrs_t)
+                trimmed = True
+            gcmd.respond_info(
+                "TAP_AUTO_Z: Trimmed min/max outliers from %d passes "
+                "(raw spread=%.4f mm -> trimmed spread=%.4f mm)"
+                % (len(z_beds), raw_spread, spread)
+            )
+        if spread > self.samples_tolerance and not force:
+            msg = (
+                "TAP_AUTO_Z: Spread %.4f mm exceeds tolerance %.4f mm "
+                "(rejected=%d, trimmed=%s). Check nozzle cleanliness. "
+                "Keeping configured offset."
+                % (
+                    spread, self.samples_tolerance,
+                    rejected_count, "yes" if trimmed else "no",
                 )
-                if fail_on_error:
-                    raise gcmd.error(msg)
-                gcmd.respond_info("WARNING: " + msg)
-                return
+            )
+            self._abort_or_fallback(gcmd, msg, fail_on_error, apply_offset)
+            return
 
         # Speed/drift delta between this fast probe trigger and G28 Z reference
         probe_err = med_trig_z - configured_z_offset
@@ -430,13 +726,65 @@ class TapAutoZ:
         # Effective [probe] z_offset referenced to G28 Z trigger (without temp lift)
         base_z_offset = configured_z_offset - (med_z_bed + z_adjust)
 
-        # Thermal expansion lift when heating from probe_temp -> target_temp
-        # Positive thermal_comp lifts nozzle UP to counter downward nozzle growth
-        thermal_comp = (
-            max(0.0, target_temp - self.probe_temp)
-            * self.thermal_expansion_coeff
+        # Thermal expansion lift using live measured extruder temperature when
+        # TARGET_TEMP is provided; warn if live temp deviates from probe_temp.
+        ref_temp = (
+            measured_probe_temp
+            if measured_probe_temp is not None else self.probe_temp
         )
+        if target_temp is None:
+            effective_target_temp = ref_temp
+            thermal_comp = 0.0
+        else:
+            effective_target_temp = target_temp
+            if (measured_probe_temp is not None and
+                    abs(measured_probe_temp - self.probe_temp)
+                    > self.probe_temp_tolerance):
+                gcmd.respond_info(
+                    "WARNING: TAP_AUTO_Z: Live extruder temp %.1fC differs "
+                    "from configured probe_temp %.1fC (>%.1fC); computing "
+                    "thermal_comp from live %.1fC -> %.1fC."
+                    % (
+                        measured_probe_temp, self.probe_temp,
+                        self.probe_temp_tolerance,
+                        measured_probe_temp, effective_target_temp,
+                    )
+                )
+            elif (measured_probe_temp is None and
+                    self.thermal_expansion_coeff > 0.0):
+                gcmd.respond_info(
+                    "WARNING: TAP_AUTO_Z: Live extruder temperature "
+                    "unavailable; using configured probe_temp %.1fC."
+                    % self.probe_temp
+                )
+            thermal_comp = (
+                max(0.0, effective_target_temp - ref_temp)
+                * self.thermal_expansion_coeff
+            )
+        if (effective_target_temp > ref_temp and
+                self.thermal_expansion_coeff == 0.0):
+            gcmd.respond_info(
+                "NOTICE: TAP_AUTO_Z: thermal_expansion_coeff=0.0; "
+                "no hotend thermal lift applied for %.1fC -> %.1fC."
+                % (ref_temp, effective_target_temp)
+            )
+
         gcode_delta = med_z_bed + z_adjust + thermal_comp
+        
+        # Enforce max_deviation BEFORE updating self.last_* so aborted runs
+        # never pollute exposed status fields or leave stale live offsets.
+        if abs(gcode_delta) > self.max_deviation and not force:
+            msg = (
+                "TAP_AUTO_Z: Delta %+.4f mm exceeds max_deviation %.4f mm! "
+                "Refusing auto-apply (rejected=%d, trimmed=%s). "
+                "Inspect nozzle or re-run with FORCE=1."
+                % (
+                    gcode_delta, self.max_deviation,
+                    rejected_count, "yes" if trimmed else "no",
+                )
+            )
+            self._abort_or_fallback(gcmd, msg, fail_on_error, apply_offset)
+            return
 
         self.last_raw_travel = med_travel
         self.last_trigger_z = med_trig_z
@@ -446,29 +794,30 @@ class TapAutoZ:
         self.last_gcode_delta = gcode_delta
         self.last_snr = med_snr
         self.last_spread = spread
+        self.last_rejected = rejected_count
+        self.last_trimmed = trimmed
 
         gcmd.respond_info(
             "TAP_AUTO_Z result: travel=%.4f mm (trig_err=%+.4f mm, "
-            "spread=%.4f mm, SNR=%.1f) | base_z_offset=%.4f (saved=%.4f) | "
-            "thermal_comp=%+.4f mm (%gC->%gC) | live_gcode_delta=%+.4f mm"
+            "spread=%.4f mm, rejected=%d, trimmed=%s, SNR=%.1f) | "
+            "base_z_offset=%.4f (saved=%.4f) | "
+            "thermal_comp=%+.4f mm (%.1fC->%.1fC) | live_gcode_delta=%+.4f mm"
             % (
-                med_travel, probe_err, spread, med_snr,
+                med_travel, probe_err, spread,
+                rejected_count, "yes" if trimmed else "no", med_snr,
                 base_z_offset, configured_z_offset,
-                thermal_comp, self.probe_temp, target_temp,
+                thermal_comp, ref_temp, effective_target_temp,
                 gcode_delta,
             )
         )
 
-        if abs(gcode_delta) > self.max_deviation and not force:
-            msg = (
-                "TAP_AUTO_Z: Delta %+.4f mm exceeds max_deviation %.4f mm! "
-                "Refusing auto-apply. Inspect nozzle or re-run with FORCE=1."
+        if abs(gcode_delta) > (0.75 * self.max_deviation):
+            gcmd.respond_info(
+                "NOTICE: TAP_AUTO_Z: Delta %+.4f mm exceeds 75%% of "
+                "max_deviation (%.4f mm). Consider re-seeding [probe] z_offset "
+                "near the midpoint of your build plates."
                 % (gcode_delta, self.max_deviation)
             )
-            if fail_on_error:
-                raise gcmd.error(msg)
-            gcmd.respond_info("WARNING: " + msg)
-            return
 
         if apply_offset:
             self.gcode.run_script_from_command(
