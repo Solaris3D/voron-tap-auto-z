@@ -18,6 +18,11 @@ The automated options that exist today don't fix this cleanly:
 
 No published solution did it with the hardware already on the toolhead, in a single pass, with no extra wiring.
 
+Two things make the error worse, and none of the methods above account for either of them:
+
+- **The trigger is late.** Tap probes with the nozzle itself, but Klipper only learns about the contact when the optical sensor fires — and that happens after the Tap mechanism has already travelled (about 0.67 mm on this printer). So the Z position recorded at the trigger is not the nozzle's position when it first touched the bed; it's the position after the mechanism moved. The Z-offset is a correction for that delay, but it's a single static number you have to measure by hand, and it changes with every nozzle or hotend swap.
+- **The nozzle grows as it heats.** The offset is measured with the nozzle at around 150 °C, but printing happens much hotter — 210 °C, 250 °C, 300 °C and beyond. The nozzle gets longer as it heats (measured +0.0325 mm from cold to 150 °C on this printer, and roughly another 0.04–0.07 mm from 150 °C to 300 °C), so by the time you're actually printing, the nozzle sits closer to the bed than the offset assumes. None of the methods above factor this in, so the first layer is laid down with an offset that was true at 150 °C and wrong at print temperature.
+
 ## The solution
 
 Use the accelerometer that's already on your toolhead. When the nozzle touches the bed during a probe, the Z deceleration pulse shows up in the accelerometer data — that's the exact instant of contact (`t_impact`). Tap's optical switch gives the exact trigger time (`t_tap`). The distance the Tap mechanism travelled between those two instants is your Z-offset:
@@ -31,6 +36,7 @@ z_offset   = −v_z × (t_tap − t_impact)
 - **Single pass** — one probe gives the offset directly, not an estimate from stepped increments.
 - **Automatic** — it runs before every print (`PRINT_START`), so a nozzle or hotend swap is handled without you touching anything.
 - **Validated** — against a calibrated Tap offset of −0.672 mm, the method measured −0.6714 mm: 0.6 µm off. A <50 Hz zero-phase low-pass filter isolates the contact pulse from stepper and fan noise; probe speed 8 mm/s.
+- **Temperature-aware** — the method measures the contact itself rather than assuming a fixed offset, and Phase 2 measures the nozzle's thermal growth so the offset can be corrected for the actual print temperature instead of the 150 °C value.
 - **Safe** — the module checks the measurement (signal strength, physical travel bounds, repeatability) and falls back to your saved Z-offset on failure. It never silently applies a bad measurement.
 
 ## Compatibility
