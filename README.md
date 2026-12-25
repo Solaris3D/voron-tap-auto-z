@@ -94,7 +94,7 @@ Live single-layer ASA prints (`270 °C` first layer, `55 °C` chamber, `0.25 mm`
 
 - **Klipper:** `v0.14+` (tested). `v0.12`/`v0.13` compatibility shims are included but untested.
 - **Probe:** Voron Tap (or similar nozzle-contact optical/mechanical Z probe configured under `[probe]`)
-- **Accelerometer:** A Klipper-supported toolhead accelerometer — validated on `[adxl345]`; `[lis2dw]` and `[mpu9250]` are supported by the code but untested so far rigidly mounted to the moving Tap carriage/toolhead (e.g., EBB SB2209 / EBB36 / Nitehawk-SB / Fly SB2040)
+- **Accelerometer:** A Klipper-supported toolhead accelerometer — validated on `[adxl345]`; `[lis2dw]` and `[mpu9250]` are supported by the code but untested so far. It must be rigidly mounted to the moving Tap carriage/toolhead (e.g., EBB SB2209 CAN V1.0 (RP2040) / EBB36 / Nitehawk-SB / Fly SB2040)
 - **Bed Mesh:** `[bed_mesh]` configured with `zero_reference_position` at the exact X/Y coordinates where `AUTO_TAP_Z` calibrates (typically bed center)
 
 ---
@@ -227,7 +227,7 @@ Our validation could not resolve the ADXL/MCU clock lag: on an EBB SB2209 RP2040
 
 | Setup / Sensor | Sample Rate | Expected Timing / Filter Lag | Impact at `8 mm/s` | Recommended Action |
 | :--- | :---: | :---: | :---: | :--- |
-| **Same-MCU `ADXL345`** *(e.g. EBB SB2209 / EBB36)* | `3200 Hz` | `~0 ms` *(validated `-0.05 ms`)* | `< 1 µm` | Works out of the box (`z_adjust: 0.0`) |
+| **Same-MCU `ADXL345`** *(tested: EBB SB2209 CAN V1.0 (RP2040))* | `3200 Hz` | Fit `+0.089 ± 0.575 ms` — consistent with zero, unresolved | `< 5 µm` within fit uncertainty | Tested on the project printer (`z_adjust: 0.0`) |
 | **Cross-MCU `ADXL345`** *(Tap on mainboard, ADXL on toolhead MCU)* | `3200 Hz` | `< 0.2–0.5 ms` *(Klipper `clocksync`)* | `~2–4 µm` | Negligible; works out of the box |
 | **`LIS2DW12`** *(e.g. BTT EBB2209 USB / newer boards — UNTESTED, figures are estimates)* | `1600 Hz` | `~0.6–1.3 ms` *(1–2 sample internal ODR filter)* | `~5–10 µm` | Run the 30-second speed sweep below; adjust `z_adjust` only if needed |
 | **`MPU9250` / `MPU6050`** *(I2C toolhead boards — UNTESTED, figures are estimates)* | `1000–4000 Hz` | `~1–4 ms` *(depends on on-chip DLPF config)* | `~8–32 µm` | Run the speed sweep + paper check; lock `probe_speed: 8.0` and absorb constant lag via `z_adjust` |
