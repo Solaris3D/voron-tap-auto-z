@@ -1,7 +1,7 @@
 # voron-tap-auto-z: Zero-wiring automatic Z-offset calibration for Voron Tap
 # using the toolhead's onboard accelerometer (ADXL345 / LIS2DW / MPU9250).
 #
-# Copyright (C) 2026 voron-tap-auto-z contributors
+# Copyright (C) 2026 DavM
 # This file may be distributed under the terms of the GNU GPLv3 license.
 #
 # Symlinked to: ~/klipper/klippy/extras/tap_auto_z.py
