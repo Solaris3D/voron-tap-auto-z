@@ -2,9 +2,9 @@
 
 [![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](LICENSE)
 [![Klipper](https://img.shields.io/badge/Klipper-0.12%20--%200.14%2B-brightgreen.svg)](https://www.klipper3d.org/)
-[![Hardware](https://img.shields.io/badge/Extra%20Hardware-Zero%20Wiring-orange.svg)](#how-it-works)
+[![Hardware](https://img.shields.io/badge/Extra%20Hardware-None-brightgreen.svg)](#how-it-works)
 
-**Zero-wiring automatic Z-offset calibration for Voron Tap using your toolhead's existing onboard accelerometer (`ADXL345`, `LIS2DW`, `MPU9250`).**
+**Automatic Z-offset calibration for Voron Tap using your toolhead's existing onboard accelerometer (`ADXL345`, `LIS2DW`, `MPU9250`).**
 
 `voron-tap-auto-z` measures the exact mechanical travel between physical nozzle-to-bed contact and Voron Tap's optical switch trigger on every print—automatically compensating for chamber-temperature optical/rail drift, build-plate swaps (textured PEI ↔ smooth PEI ↔ bare steel), magnetic-sheet thermal compliance, and hotend nozzle thermal expansion.
 
@@ -32,7 +32,7 @@ Voron Tap eliminates traditional bed-to-probe X/Y/Z mounting offsets, yet real-w
 3. **Hotend thermal expansion:** Probing safely at `150 °C` and printing high-temp filaments at `260–300 °C` extends the nozzle downward by **`~31–42 µm`** (`~0.279 µm/°C` on a Bambu-style hotend, measured by a live 150–300 °C ladder on 25 Dec 2026).
 4. **Slow `G28 Z` vs. probing speed & pass-to-pass trigger drift:** Probing at different speeds or across a soaking chamber shifts the exact Z coordinate where the optical switch fires.
 
-`voron-tap-auto-z` measures all of these directly at print start using the accelerometer already bolted to your toolhead—**no extra switches, no nozzle endstop, no wiring, and no `numpy`/`scipy` dependencies.**
+`voron-tap-auto-z` measures all of these directly at print start using the accelerometer already bolted to your toolhead—**no extra switches, no nozzle endstop, and no `numpy`/`scipy` dependencies.**
 
 ---
 
