@@ -2,9 +2,9 @@
 
 All notable changes to **voron-tap-auto-z** are documented in this file.
 
-## [0.1] - 2026-12-25
+## [1.0.0] - 2026-12-25
 
-> Renumbered from 1.0.0 to 0.1 on 2026-12-25. This is an early preview, not a stable 1.0: the accompanying research paper is under peer-review revision and the module is still being enhanced. A 1.0 release will follow once the validation claims are re-tested and the paper is revised.
+> First public release (v1.0.0, 25 Dec 2026). An interim renumber to 0.1 was considered and reversed the same day; the release stands as 1.0.0. Validation so far is on a single printer and is being extended under the paper's closure test plan.
 
 ### Added
 - Initial public release of `tap_auto_z.py` Klipper extra (`TAP_AUTO_Z_CALIBRATE`).

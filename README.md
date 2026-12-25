@@ -1,10 +1,10 @@
-# voron-tap-auto-z
+# Voron Tap Auto-Z
 
 [![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](LICENSE)
-[![Klipper](https://img.shields.io/badge/Klipper-0.12%20--%200.14%2B-brightgreen.svg)](https://www.klipper3d.org/)
+[![Klipper](https://img.shields.io/badge/Klipper-0.14%2B-brightgreen.svg)](https://www.klipper3d.org/)
 [![Hardware](https://img.shields.io/badge/Extra%20Hardware-None-brightgreen.svg)](#how-it-works)
 
-**Automatic Z-offset calibration for Voron Tap using your toolhead's existing onboard accelerometer (`ADXL345`, `LIS2DW`, `MPU9250`).**
+**Automatic Z-offset for Voron Tap, so a plate swap or a hot chamber does not mean another first-layer adjustment. It uses the accelerometer already on your toolhead.**
 
 `voron-tap-auto-z` measures the exact mechanical travel between physical nozzle-to-bed contact and Voron Tap's optical switch trigger on every print—automatically compensating for chamber-temperature optical/rail drift, build-plate swaps (textured PEI ↔ smooth PEI ↔ bare steel), magnetic-sheet thermal compliance, and hotend nozzle thermal expansion.
 
@@ -42,7 +42,7 @@ Voron Tap eliminates traditional bed-to-probe X/Y/Z mounting offsets, yet real-w
 
 During each calibration pass:
 
-1. **`_TimingEndstopProxy`** wraps Klipper's `MCU_endstop` (compatible with Klipper `0.12`, `0.13`, and `0.14+` `ProbeEndstopWrapper`) to capture exact MCU `print_time` anchors: descent start (`t_home_start`), optical switch trigger (`t_tap`), and machine trigger coordinate (`epos[2]`).
+1. **`_TimingEndstopProxy`** wraps Klipper's `MCU_endstop` (tested on Klipper `0.14+`; `0.12`/`0.13` compatibility shims are included but untested) to capture exact MCU `print_time` anchors: descent start (`t_home_start`), optical switch trigger (`t_tap`), and machine trigger coordinate (`epos[2]`).
 2. Your toolhead's onboard accelerometer streams Z-axis acceleration (`~3200 Hz`) on the same MCU clock domain.
 3. A pure-Python **zero-phase `<50 Hz` low-pass filter** removes high-frequency fan/stepper noise without phase lag, auto-detects gravity sign, removes the steady-descent DC baseline, and finds the exact upward deceleration spike when the nozzle contacts the bed (`t_impact`).
 4. Mechanical travel from physical contact to optical trigger is computed as:
@@ -71,7 +71,7 @@ Tested on a Voron 2.4 (`300 mm`, Stealthburner + Voron Tap + EBB SB2209 RP2040 o
 ![Speed Invariance and Drift Cancellation](docs/images/02_speed_invariance_and_accuracy.png)
 
 - **Speed invariance (`4 / 6 / 8 mm/s` at `30.2 °C`):** All three speeds agreed within **`2.7 µm`** (`0.5632 / 0.5617 / 0.5644 mm`, overall `σ = 1.9 µm`). Linear regression $\Delta t(v) = D/v + t_{\text{lag}}$ measured **`t_lag = -0.049 ms`** (effectively zero MCU/FIFO skew).
-- **Physical ground truth:** Applying `TAP_AUTO_Z_CALIBRATE SPEED=8 APPLY=1` matched a digital-caliper `0.09 mm` paper check to `< 10 µm` (firm grip at `Z = 0.09 mm`, slides free at `Z = 0.10 mm`).
+- **Physical ground truth:** Applying `TAP_AUTO_Z_CALIBRATE SPEED=8 APPLY=1` matched a digital-caliper `0.09 mm` paper check at the caliper's own resolution (firm grip at `Z = 0.09 mm`, slides free at `Z = 0.10 mm`; the caliper resolves 0.01 mm, so agreement is claimed to ±0.01 mm and no finer).
 - **Live `epos[2] + travel` drift cancellation:** During a `119 °C` bare-steel calibration, Tap's optical trigger drifted `+12.5 µm` across passes 1–5 while ADXL travel shrank `-13.2 µm`. Summing `epos[2] + travel` per pass canceled those opposing drifts to `-0.7 µm`, achieving **`2.5 µm` total spread (`σ = 1.05 µm`)**.
 
 ### 3. Hotend Expansion & Multi-Plate Real Print Verification
@@ -92,9 +92,9 @@ Live single-layer ASA prints (`270 °C` first layer, `55 °C` chamber, `0.25 mm`
 
 ## Requirements
 
-- **Klipper:** `v0.12`, `v0.13`, or `v0.14+`
+- **Klipper:** `v0.14+` (tested). `v0.12`/`v0.13` compatibility shims are included but untested.
 - **Probe:** Voron Tap (or similar nozzle-contact optical/mechanical Z probe configured under `[probe]`)
-- **Accelerometer:** Any Klipper-supported toolhead accelerometer (`[adxl345]`, `[lis2dw]`, `[mpu9250]`, etc.) rigidly mounted to the moving Tap carriage/toolhead (e.g., EBB SB2209 / EBB36 / Nitehawk-SB / Fly SB2040)
+- **Accelerometer:** A Klipper-supported toolhead accelerometer — validated on `[adxl345]`; `[lis2dw]` and `[mpu9250]` are supported by the code but untested so far rigidly mounted to the moving Tap carriage/toolhead (e.g., EBB SB2209 / EBB36 / Nitehawk-SB / Fly SB2040)
 - **Bed Mesh:** `[bed_mesh]` configured with `zero_reference_position` at the exact X/Y coordinates where `AUTO_TAP_Z` calibrates (typically bed center)
 
 ---
@@ -216,15 +216,15 @@ Accessible in Jinja2 macros via `printer["tap_auto_z"]`:
 
 ---
 
-### How does the "Zero ADXL/MCU clock lag" affect deployment with other `ADXL345` / `LIS2DW` / `MPU9250` sensors (or multi-MCU setups)?
-Our validation measured `t_lag = -0.049 ms` (`< 0.4 µm` at `8 mm/s`) on an EBB SB2209 RP2040 where the `ADXL345` and Voron Tap optical switch share the same toolhead MCU. Here is what changes on other hardware combinations:
+### How does ADXL/MCU clock lag affect deployment with other `ADXL345` / `LIS2DW` / `MPU9250` sensors (or multi-MCU setups)?
+Our validation could not resolve the ADXL/MCU clock lag: on an EBB SB2209 RP2040 where the `ADXL345` and Voron Tap optical switch share the same toolhead MCU, the fit gives `t_lag = +0.089 ± 0.575 ms` — consistent with zero within uncertainty, and unresolved (see the paper). Here is what changes on other hardware combinations:
 
 | Setup / Sensor | Sample Rate | Expected Timing / Filter Lag | Impact at `8 mm/s` | Recommended Action |
 | :--- | :---: | :---: | :---: | :--- |
 | **Same-MCU `ADXL345`** *(e.g. EBB SB2209 / EBB36)* | `3200 Hz` | `~0 ms` *(validated `-0.05 ms`)* | `< 1 µm` | Works out of the box (`z_adjust: 0.0`) |
 | **Cross-MCU `ADXL345`** *(Tap on mainboard, ADXL on toolhead MCU)* | `3200 Hz` | `< 0.2–0.5 ms` *(Klipper `clocksync`)* | `~2–4 µm` | Negligible; works out of the box |
-| **`LIS2DW12`** *(e.g. BTT EBB2209 USB / newer boards)* | `1600 Hz` | `~0.6–1.3 ms` *(1–2 sample internal ODR filter)* | `~5–10 µm` | Run the 30-second speed sweep below; adjust `z_adjust` only if needed |
-| **`MPU9250` / `MPU6050`** *(I2C toolhead boards)* | `1000–4000 Hz` | `~1–4 ms` *(depends on on-chip DLPF config)* | `~8–32 µm` | Run the speed sweep + paper check; lock `probe_speed: 8.0` and absorb constant lag via `z_adjust` |
+| **`LIS2DW12`** *(e.g. BTT EBB2209 USB / newer boards — UNTESTED, figures are estimates)* | `1600 Hz` | `~0.6–1.3 ms` *(1–2 sample internal ODR filter)* | `~5–10 µm` | Run the 30-second speed sweep below; adjust `z_adjust` only if needed |
+| **`MPU9250` / `MPU6050`** *(I2C toolhead boards — UNTESTED, figures are estimates)* | `1000–4000 Hz` | `~1–4 ms` *(depends on on-chip DLPF config)* | `~8–32 µm` | Run the speed sweep + paper check; lock `probe_speed: 8.0` and absorb constant lag via `z_adjust` |
 | **Host Linux SPI (`rpi` MCU)** | `3200 Hz` | Small OS scheduling jitter | Low–moderate | Monitor `spread`; prefer toolhead MCU SPI if spread exceeds `0.015 mm` |
 
 **How to test any sensor in 30 seconds:** Run `TAP_AUTO_Z_CALIBRATE SPEED=6` and `TAP_AUTO_Z_CALIBRATE SPEED=8` back-to-back at stable temperature. Because $\text{travel}_{\text{meas}}(v) = D_{\text{true}} - v \cdot t_{\text{lag}}$:
