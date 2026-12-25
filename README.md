@@ -29,7 +29,7 @@ Voron Tap eliminates traditional bed-to-probe X/Y/Z mounting offsets, yet real-w
 
 1. **Chamber-temperature trigger drift:** As the enclosure heats from `30 °C` to `60 °C`, optical switch threshold and carriage/rail thermal geometry shift Tap's actuation travel by `~30–50 µm`.
 2. **Build-plate compliance & plate swaps:** Swapping between a compliant powder-coated textured PEI sheet (`110 °C`) and rigid bare spring steel (`119 °C`) shifts Tap's trigger travel by **`~118 µm`**.
-3. **Hotend thermal expansion:** Probing safely at `150 °C` and printing high-temp filaments at `260–300 °C` extends the nozzle downward by **`~25–38 µm`** (`~0.251 µm/°C` on a Bambu-style hotend).
+3. **Hotend thermal expansion:** Probing safely at `150 °C` and printing high-temp filaments at `260–300 °C` extends the nozzle downward by **`~31–42 µm`** (`~0.279 µm/°C` on a Bambu-style hotend, measured by a live 150–300 °C ladder on 25 Dec 2026).
 4. **Slow `G28 Z` vs. probing speed & pass-to-pass trigger drift:** Probing at different speeds or across a soaking chamber shifts the exact Z coordinate where the optical switch fires.
 
 `voron-tap-auto-z` measures all of these directly at print start using the accelerometer already bolted to your toolhead—**no extra switches, no nozzle endstop, no wiring, and no `numpy`/`scipy` dependencies.**
@@ -85,6 +85,8 @@ Live single-layer ASA prints (`270 °C` first layer, `55 °C` chamber, `0.25 mm`
 | **Textured PEI** | `110 °C` | `0.6124 mm` | `-0.0050 mm` | `4.2 µm` (`σ = 1.70 µm`) | `+0.0301 mm` | **`-0.0344 mm`** | **`0.28 mm`** *(includes PEI grain)* |
 | **Bare Spring Steel** | `119 °C` | `0.4806 mm` | `+0.0075 mm` | `2.5 µm` (`σ = 1.05 µm`) | `+0.0301 mm` | **`-0.1524 mm`** | **`0.26 mm`** *(+10 µm vs nominal)* |
 | **Auto Plate Delta** | — | `-0.1318 mm` | `+0.0125 mm` | — | `0.0000 mm` | **`-0.1180 mm`** | Zero manual offset changes |
+
+> Note: Phase 2 ran with the earlier 0.000251 mm/°C estimate (thermal lift +0.0301 mm at 270 °C). A live 150→300 °C thermal ladder run on 25 Dec 2026 measured the coefficient as 0.000279 mm/°C (lift +0.0334 mm at 270 °C); the config now ships the measured value.
 
 ---
 
@@ -176,7 +178,7 @@ M109 S{EXTRUDER_TEMP}
 | `max_deviation` | `0.25` | Safety gate (`mm`): refuses to auto-apply if `|live_gcode_delta| > max_deviation` (override with `FORCE=1`). |
 | `z_adjust` | `0.0` | User squish offset (`mm`, `SET_GCODE_OFFSET` sign: negative = closer to bed). |
 | `probe_temp` | `150.0` | Nozzle temperature (`°C`) used during probing. |
-| `thermal_expansion_coeff` | `0.0` | Linear hotend thermal expansion coefficient (`mm/°C`, e.g., `0.000251`). Set `0.0` to disable. |
+| `thermal_expansion_coeff` | `0.0` | Linear hotend thermal expansion coefficient (`mm/°C`, e.g., `0.000279`). Set `0.0` to disable. |
 
 ---
 
