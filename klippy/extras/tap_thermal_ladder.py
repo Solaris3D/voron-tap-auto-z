@@ -1,0 +1,367 @@
+# voron-tap-auto-z: Automated bracketed hotend thermal-expansion ladder
+# Measures linear nozzle-to-heatbreak expansion (mm/deg C) for [tap_auto_z].
+#
+# Copyright (C) 2026 DavM
+# Distributed under the terms of the GNU GPLv3 license.
+#
+# Symlink to: ~/klipper/klippy/extras/tap_thermal_ladder.py
+
+import math
+
+
+def _mean(vals):
+    return sum(vals) / float(len(vals))
+
+
+def _std(vals, m=None):
+    if len(vals) < 2:
+        return 0.0
+    if m is None:
+        m = _mean(vals)
+    return math.sqrt(sum((v - m) ** 2 for v in vals) / float(len(vals) - 1))
+
+
+def _median(vals):
+    s = sorted(vals)
+    n = len(s)
+    mid = n // 2
+    if n % 2 == 1:
+        return s[mid]
+    return 0.5 * (s[mid - 1] + s[mid])
+
+
+def _ols_fit(xs, ys):
+    """Pure-Python OLS linear fit returning (slope, intercept, r2, residuals)."""
+    xm = _mean(xs)
+    ym = _mean(ys)
+    num = sum((x - xm) * (y - ym) for x, y in zip(xs, ys))
+    den = sum((x - xm) ** 2 for x in xs)
+    if den <= 1e-12:
+        return 0.0, ym, 0.0, [0.0 for _ in ys]
+    slope = num / den
+    intercept = ym - slope * xm
+    preds = [slope * x + intercept for x in xs]
+    residuals = [y - p for y, p in zip(ys, preds)]
+    ss_res = sum(r ** 2 for r in residuals)
+    ss_tot = sum((y - ym) ** 2 for y in ys)
+    r2 = 1.0 - (ss_res / ss_tot) if ss_tot > 1e-12 else 1.0
+    return slope, intercept, r2, residuals
+
+
+def _extract_bed_z(result, z_offset):
+    """Normalize Klipper 0.12 ([x,y,z]) and 0.13/0.14+ (ProbeResult) returns."""
+    if hasattr(result, 'bed_z'):
+        return float(result.bed_z)
+    if isinstance(result, (list, tuple)) and len(result) >= 3:
+        return float(result[2]) - float(z_offset)
+    raise ValueError("Unsupported probe result type: %s" % type(result).__name__)
+
+
+def analyze_ladder_records(records):
+    """Apply linear-in-time drift correction and OLS fit to bracketed records.
+
+    Each record is a dict: {'temp': C, 'time_s': sec, 'median': mm, ...}.
+    First and last records must be the opening and closing anchor temperature.
+    """
+    t0 = records[0]['time_s']
+    t_total = records[-1]['time_s'] - t0
+    t_anchor = records[0]['temp']
+    z0 = records[0]['median']
+    z_end = records[-1]['median']
+
+    drift_mm = z_end - z0
+    drift_rate_mm_s = (drift_mm / t_total) if t_total > 1e-6 else 0.0
+
+    steps = []
+    dts_fit = []
+    exp_um_fit = []
+
+    for idx, r in enumerate(records):
+        dt_s = r['time_s'] - t0
+        base_z = z0 + drift_rate_mm_s * dt_s
+        corr_um = (r['median'] - base_z) * 1000.0
+        entry = {
+            'index': idx + 1,
+            'temp': r['temp'],
+            'dt_min': dt_s / 60.0,
+            'median': r['median'],
+            'mean': r.get('mean', r['median']),
+            'sd': r.get('sd', 0.0),
+            'range': r.get('range', 0.0),
+            'base_z': base_z,
+            'corr_um': corr_um,
+            'is_return': (idx == len(records) - 1),
+        }
+        steps.append(entry)
+        if idx < len(records) - 1:
+            dts_fit.append(r['temp'] - t_anchor)
+            exp_um_fit.append(corr_um)
+
+    slope_um_c, intercept_um, r2, residuals_um = _ols_fit(dts_fit, exp_um_fit)
+    coeff_mm_c = slope_um_c / 1000.0
+
+    return {
+        't_anchor': t_anchor,
+        'duration_min': t_total / 60.0,
+        'drift_mm': drift_mm,
+        'drift_um': drift_mm * 1000.0,
+        'drift_um_per_min': (drift_rate_mm_s * 60.0) * 1000.0,
+        'steps': steps,
+        'slope_um_c': slope_um_c,
+        'intercept_um': intercept_um,
+        'r2': r2,
+        'residuals_um': residuals_um,
+        'coeff_mm_c': coeff_mm_c,
+    }
+
+
+class TapThermalLadder:
+    def __init__(self, config):
+        self.printer = config.get_printer()
+        self.gcode = self.printer.lookup_object('gcode')
+
+        self.probe_x = config.getfloat('probe_x', 150.0)
+        self.probe_y = config.getfloat('probe_y', 150.0)
+        self.park_z = config.getfloat('park_z', 20.0, minval=5.0)
+        self.lift_speed = config.getfloat('lift_speed', 15.0, above=1.0)
+        self.retract_dist = config.getfloat('retract_dist', 2.0, minval=1.0)
+        self.samples = config.getint('samples', 5, minval=3)
+        self.dwell_sec = config.getfloat('dwell_sec', 120.0, minval=0.0)
+
+        self.last_coeff = None
+        self.last_slope_um_c = None
+        self.last_drift_mm = None
+        self.last_r2 = None
+
+        self.gcode.register_command(
+            'TAP_THERMAL_LADDER_RUN',
+            self.cmd_TAP_THERMAL_LADDER_RUN,
+            desc="Run bracketed thermal-expansion ladder and compute OLS slope"
+        )
+
+    def get_status(self, eventtime):
+        return {
+            'last_coeff': self.last_coeff,
+            'last_slope_um_c': self.last_slope_um_c,
+            'last_drift_mm': self.last_drift_mm,
+            'last_r2': self.last_r2,
+        }
+
+    def _run_probe_samples(self, probe, toolhead, n_samples, probe_speed):
+        """Collect n_samples individual bed-contact Z readings at current XY."""
+        _, _, z_offset = probe.get_offsets()
+        params = {'SAMPLES': '1'}
+        if probe_speed is not None:
+            params['PROBE_SPEED'] = '%.3f' % probe_speed
+        single_gcmd = self.gcode.create_gcode_command("PROBE", "PROBE", params)
+        z_vals = []
+
+        if hasattr(probe, 'start_probe_session'):
+            session = probe.start_probe_session(single_gcmd)
+            try:
+                for _ in range(n_samples):
+                    session.run_probe(single_gcmd)
+                    cur = toolhead.get_position()
+                    toolhead.manual_move(
+                        [None, None, cur[2] + self.retract_dist],
+                        self.lift_speed
+                    )
+                    toolhead.wait_moves()
+                results = session.pull_probed_results()
+                z_vals = [_extract_bed_z(r, z_offset) for r in results]
+            finally:
+                session.end_probe_session()
+        else:
+            # Legacy Klipper 0.12 fallback
+            mcu_probe = getattr(probe, 'mcu_probe', None)
+            if hasattr(mcu_probe, 'multi_probe_begin'):
+                mcu_probe.multi_probe_begin()
+            try:
+                for _ in range(n_samples):
+                    pos = probe.run_probe(single_gcmd)
+                    z_vals.append(_extract_bed_z(pos, z_offset))
+                    cur = toolhead.get_position()
+                    toolhead.manual_move(
+                        [None, None, cur[2] + self.retract_dist],
+                        self.lift_speed
+                    )
+                    toolhead.wait_moves()
+            finally:
+                if hasattr(mcu_probe, 'multi_probe_end'):
+                    mcu_probe.multi_probe_end()
+        return z_vals
+
+    def cmd_TAP_THERMAL_LADDER_RUN(self, gcmd):
+        confirm = gcmd.get_int('CONFIRM', 0)
+        if confirm != 1:
+            raise gcmd.error(
+                "Safety gate: re-run with CONFIRM=1 only after verifying "
+                "bare spring steel (NOT PEI), unloaded filament, clean nozzle, "
+                "and heat-soaked bed/chamber."
+            )
+
+        samples = gcmd.get_int('SAMPLES', self.samples, minval=3)
+        dwell_sec = gcmd.get_float('DWELL', self.dwell_sec, minval=0.0)
+        probe_x = gcmd.get_float('X', self.probe_x)
+        probe_y = gcmd.get_float('Y', self.probe_y)
+        probe_speed = gcmd.get_float('PROBE_SPEED', None, above=1.0)
+        end_temp = gcmd.get_float('END_TEMP', 0.0, minval=0.0)
+
+        temps_raw = gcmd.get('TEMPS', '150,200,250,300,150')
+        try:
+            temps = [float(t.strip()) for t in temps_raw.split(',') if t.strip()]
+        except ValueError:
+            raise gcmd.error("Invalid TEMPS list: %s" % temps_raw)
+
+        if len(temps) < 3 or abs(temps[0] - temps[-1]) > 1e-3:
+            raise gcmd.error(
+                "TEMPS must start and end at the same anchor temperature "
+                "(e.g., 150,200,250,300,150)."
+            )
+
+        # Enforce extruder max_temp headroom (5 C margin against PID overshoot)
+        extruder = self.printer.lookup_object('extruder')
+        max_ext_temp = getattr(extruder.get_heater(), 'max_temp', 300.0)
+        if max(temps) > (max_ext_temp - 5.0):
+            raise gcmd.error(
+                "Requested max step %.0f C is within 5 C of [extruder] "
+                "max_temp (%.0f C) — PID overshoot could trigger a shutdown. "
+                "Pass TEMPS=150,200,250,280,150 or verify hotend rating."
+                % (max(temps), max_ext_temp)
+            )
+
+        toolhead = self.printer.lookup_object('toolhead')
+        reactor = self.printer.get_reactor()
+        kin_status = toolhead.get_kinematics().get_status(reactor.monotonic())
+        if ('x' not in kin_status['homed_axes']
+                or 'y' not in kin_status['homed_axes']
+                or 'z' not in kin_status['homed_axes']):
+            raise gcmd.error("Must home XYZ (G28) before running thermal ladder.")
+
+        probe = self.printer.lookup_object('probe')
+        records = []
+
+        gcmd.respond_info(
+            "TAP_THERMAL_LADDER: Running %s C | SAMPLES=%d | DWELL=%.0fs | "
+            "XY=(%.1f, %.1f)"
+            % (" -> ".join("%g" % t for t in temps), samples, dwell_sec,
+               probe_x, probe_y)
+        )
+
+        try:
+            self.gcode.run_script_from_command(
+                "G90\nG1 Z%.2f F1200\nG1 X%.2f Y%.2f F9000"
+                % (self.park_z, probe_x, probe_y)
+            )
+            toolhead.wait_moves()
+
+            for idx, target_c in enumerate(temps):
+                tag = "return" if idx == len(temps) - 1 else "step"
+                gcmd.respond_info(
+                    "TAP_THERMAL_LADDER [%d/%d]: Setting nozzle -> %.0f C (%s)..."
+                    % (idx + 1, len(temps), target_c, tag)
+                )
+                self.gcode.run_script_from_command("M109 S%.1f" % target_c)
+
+                if dwell_sec > 0.0:
+                    gcmd.respond_info(
+                        "TAP_THERMAL_LADDER [%d/%d]: Dwelling %.0f s at %.0f C..."
+                        % (idx + 1, len(temps), dwell_sec, target_c)
+                    )
+                    self.gcode.run_script_from_command(
+                        "G4 P%d" % int(dwell_sec * 1000.0)
+                    )
+
+                toolhead.manual_move([None, None, 10.0], self.lift_speed)
+                toolhead.wait_moves()
+
+                t_now = reactor.monotonic()
+                z_vals = self._run_probe_samples(
+                    probe, toolhead, samples, probe_speed
+                )
+
+                toolhead.manual_move([None, None, self.park_z], self.lift_speed)
+                toolhead.wait_moves()
+
+                med = _median(z_vals)
+                avg = _mean(z_vals)
+                sd = _std(z_vals, avg)
+                rng = max(z_vals) - min(z_vals)
+                records.append({
+                    'temp': target_c,
+                    'time_s': t_now,
+                    'median': med,
+                    'mean': avg,
+                    'sd': sd,
+                    'range': rng,
+                })
+                gcmd.respond_info(
+                    "  [%d/%d] %.0f C: median=%.6f mm | mean=%.6f | "
+                    "sd=%.6f | range=%.6f"
+                    % (idx + 1, len(temps), target_c, med, avg, sd, rng)
+                )
+        finally:
+            # Always cool/restore hotend and lift nozzle — never stay at 300 C
+            try:
+                self.gcode.run_script_from_command("M104 S%.1f" % end_temp)
+                self.gcode.run_script_from_command(
+                    "G90\nG1 Z%.2f F1200" % self.park_z
+                )
+                gcmd.respond_info(
+                    "TAP_THERMAL_LADDER: Hotend safely set to %.0f C and "
+                    "parked at Z=%.1f mm." % (end_temp, self.park_z)
+                )
+            except Exception:
+                pass
+
+        res = analyze_ladder_records(records)
+        self.last_coeff = res['coeff_mm_c']
+        self.last_slope_um_c = res['slope_um_c']
+        self.last_drift_mm = res['drift_mm']
+        self.last_r2 = res['r2']
+
+        self._print_report(gcmd, res)
+
+    def _print_report(self, gcmd, res):
+        gcmd.respond_info("================ TAP THERMAL LADDER RESULT ================")
+        gcmd.respond_info("Raw step medians & linear-in-time drift correction:")
+        for s in res['steps']:
+            lbl = "%3.0f C (return)" % s['temp'] if s['is_return'] else "%3.0f C         " % s['temp']
+            gcmd.respond_info(
+                "  %s | t=%4.1f min | med=%.6f mm (sd=%.6f, rng=%.6f) | "
+                "base=%.6f mm | corr=%5.1f um"
+                % (lbl, s['dt_min'], s['median'], s['sd'], s['range'],
+                   s['base_z'], s['corr_um'])
+            )
+
+        gcmd.respond_info(
+            "Baseline drift (%.0f C open -> close): %+.4f mm (%+.1f um) "
+            "over %.1f min (%+.3f um/min)"
+            % (res['t_anchor'], res['drift_mm'], res['drift_um'],
+               res['duration_min'], res['drift_um_per_min'])
+        )
+        gcmd.respond_info(
+            "OLS linear fit: slope=%.4f um/C | intercept=%+.2f um | R^2=%.6f | "
+            "max_resid=%.2f um"
+            % (res['slope_um_c'], res['intercept_um'], res['r2'],
+               max(abs(r) for r in res['residuals_um']))
+        )
+        if res['coeff_mm_c'] <= 0.0:
+            gcmd.respond_info(
+                "WARNING: Non-positive slope (%.6f mm/C). Check nozzle cleanliness, "
+                "thermal soak stability, and bare-steel contact before using."
+                % res['coeff_mm_c']
+            )
+        else:
+            lift_270 = (270.0 - res['t_anchor']) * res['coeff_mm_c']
+            gcmd.respond_info(
+                "Implied lift at 270 C (vs %.0f C): %+.4f mm (%+.1f um)"
+                % (res['t_anchor'], lift_270, lift_270 * 1000.0)
+            )
+            gcmd.respond_info("Paste into tap_auto_z.cfg under [tap_auto_z]:")
+            gcmd.respond_info("  thermal_expansion_coeff: %.6f" % res['coeff_mm_c'])
+        gcmd.respond_info("===========================================================")
+
+
+def load_config(config):
+    return TapThermalLadder(config)

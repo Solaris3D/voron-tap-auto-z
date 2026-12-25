@@ -49,6 +49,9 @@ G1 X150 Y150 Z0.09 F1500
 
 ## 3. Measuring Your Hotend's `thermal_expansion_coeff`
 
+> **Automated option:** the included `CALIBRATE_TAP_THERMAL` macro (with the `tap_thermal_ladder.py` Klipper extra) runs this whole ladder for you — same bracketed sequence, same drift correction, OLS fit included — and prints the fitted `thermal_expansion_coeff` line ready to paste. Run `CALIBRATE_TAP_THERMAL` for the safety checklist first, then `CALIBRATE_TAP_THERMAL CONFIRM=1`. **Bare spring steel only** — the 300 °C step will damage PEI. This is optional: the shipped default coefficient is good enough for most users.
+
+
 Nozzle-to-heatbreak expansion varies by hotend geometry (e.g., Bambu-style, Rapido, Dragon, Revo). You can measure your exact coefficient in ~10 minutes using **only Voron Tap** (`PROBE_ACCURACY`):
 
 1. **Heat-soak your bed and chamber** (e.g., `110 °C` bed, `55 °C` chamber for 15–20 min) so frame drift is minimal, with filament **unloaded** and the nozzle wiped clean.
@@ -70,10 +73,10 @@ Nozzle-to-heatbreak expansion varies by hotend geometry (e.g., Bambu-style, Rapi
    G4 P120000
    PROBE_ACCURACY SAMPLES=5
    ```
-3. **Subtract linear frame drift** using the opening and closing `150 °C` medians ($z_{150,\text{start}}$ and $z_{150,\text{end}}$):
-   $$\Delta z_{\text{expand}}(T) = z_{\text{med}}(T) - \left[z_{150,\text{start}} + f_T \cdot (z_{150,\text{end}} - z_{150,\text{start}})\right]$$
+3. **Subtract linear frame drift** using the opening and closing `150 °C` medians ($z_{150,\mathrm{start}}$ and $z_{150,\mathrm{end}}$):
+   $$\Delta z_{\mathrm{expand}}(T) = z_{\mathrm{med}}(T) - \left[z_{150,\mathrm{start}} + f_T \cdot (z_{150,\mathrm{end}} - z_{150,\mathrm{start}})\right]$$
    where $f_T$ is the elapsed-time fraction of each measurement between the two `150 °C` anchors.
-4. Fit the slope $\alpha = \Delta z_{\text{expand}} / (T - 150)$ in **mm/°C** (for example, `37.6 µm` over `150 °C` = **`0.000251 mm/°C`**) and enter it as `thermal_expansion_coeff` in `tap_auto_z.cfg`.
+4. Fit the slope $\alpha = \Delta z_{\mathrm{expand}} / (T - 150)$ in **mm/°C**. Worked example from a real ladder run (25 Dec 2026, Red Lizard K1 (Dragon-style) hotend): medians 0.036000 / 0.051000 / 0.066000 / 0.081000 mm at 150 / 200 / 250 / 300 °C, return 0.041000 mm at 150 °C; drift-corrected expansion 0.0 / 13.9 / 27.9 / 41.8 µm over the 150 °C span gives **`0.000279 mm/°C`**. Enter your fitted value as `thermal_expansion_coeff` in `tap_auto_z.cfg`.
 
 > **Tip:** If you prefer zero temperature modeling, simply set `thermal_expansion_coeff: 0.0` (the default in `tap_auto_z.py`).
 

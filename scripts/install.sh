@@ -37,6 +37,8 @@ done
 
 SRC_PY="${REPO_DIR}/klippy/extras/tap_auto_z.py"
 DST_PY="${KLIPPER_DIR}/klippy/extras/tap_auto_z.py"
+SRC_PY2="${REPO_DIR}/klippy/extras/tap_thermal_ladder.py"
+DST_PY2="${KLIPPER_DIR}/klippy/extras/tap_thermal_ladder.py"
 SRC_CFG="${REPO_DIR}/config/tap_auto_z.cfg"
 DST_CFG="${CONFIG_DIR}/tap_auto_z.cfg"
 
@@ -55,10 +57,18 @@ fi
 
 if command -v python3 >/dev/null 2>&1; then
     python3 -m py_compile "${SRC_PY}"
+    if [[ -f "${SRC_PY2}" ]]; then
+        python3 -m py_compile "${SRC_PY2}"
+    fi
 fi
 
 echo "[1/3] Symlinking ${DST_PY} -> ${SRC_PY}"
 ln -sfn "${SRC_PY}" "${DST_PY}"
+
+if [[ -f "${SRC_PY2}" ]]; then
+    echo "      Symlinking ${DST_PY2} -> ${SRC_PY2} (optional thermal ladder)"
+    ln -sfn "${SRC_PY2}" "${DST_PY2}"
+fi
 
 if [[ -d "${CONFIG_DIR}" ]]; then
     if [[ ! -f "${DST_CFG}" ]]; then

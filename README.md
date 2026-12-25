@@ -29,7 +29,7 @@ Voron Tap eliminates traditional bed-to-probe X/Y/Z mounting offsets, yet real-w
 
 1. **Chamber-temperature trigger drift:** As the enclosure heats from `30 °C` to `60 °C`, optical switch threshold and carriage/rail thermal geometry shift Tap's actuation travel by `~30–50 µm`.
 2. **Build-plate compliance & plate swaps:** Swapping between a compliant powder-coated textured PEI sheet (`110 °C`) and rigid bare spring steel (`119 °C`) shifts Tap's trigger travel by **`~118 µm`**.
-3. **Hotend thermal expansion:** Probing safely at `150 °C` and printing high-temp filaments at `260–300 °C` extends the nozzle downward by **`~31–42 µm`** (`~0.279 µm/°C` on a Bambu-style hotend, measured by a live 150–300 °C ladder on 25 Dec 2026).
+3. **Hotend thermal expansion:** Probing safely at `150 °C` and printing high-temp filaments at `260–300 °C` extends the nozzle downward by **`~31–42 µm`** (`~0.279 µm/°C` on a Red Lizard K1 (Dragon-style) hotend, measured by a live 150–300 °C ladder on 25 Dec 2026).
 4. **Slow `G28 Z` vs. probing speed & pass-to-pass trigger drift:** Probing at different speeds or across a soaking chamber shifts the exact Z coordinate where the optical switch fires.
 
 `voron-tap-auto-z` measures all of these directly at print start using the accelerometer already bolted to your toolhead—**no extra switches, no nozzle endstop, no wiring, and no `numpy`/`scipy` dependencies.**
@@ -181,6 +181,12 @@ M109 S{EXTRUDER_TEMP}
 | `thermal_expansion_coeff` | `0.0` | Linear hotend thermal expansion coefficient (`mm/°C`, e.g., `0.000279`). Set `0.0` to disable. |
 
 ---
+
+## Optional: Measure Your Own `thermal_expansion_coeff`
+
+**You do not need this.** The shipped default (`0.000279 mm/°C`, measured on a Red Lizard K1 (Dragon-style) hotend) is good enough for most users — install, calibrate, and print.
+
+Only if you are chasing the last few microns on *your* specific hotend, an automated ladder is included: `CALIBRATE_TAP_THERMAL` runs a bracketed 150 → 200 → 250 → 300 → 150 °C sequence on bare spring steel, corrects for frame drift, fits the slope, and prints the exact `thermal_expansion_coeff` line to paste into your config. It is safety-gated (`CONFIRM=1` after a checklist) and always cools the hotend down afterwards. Full details: [docs/CALIBRATION_GUIDE.md](docs/CALIBRATION_GUIDE.md) §3.
 
 ## G-Code Command Reference
 
