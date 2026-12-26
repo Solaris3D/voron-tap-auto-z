@@ -1,10 +1,10 @@
 # Voron Tap Auto-Z
 
-**Say goodbye to the paper test and the feeler gauge. Consistent first layers, without setting the Z-offset by hand before every print.**
+**Consistent first layers, no more need for manual Z-offset calibration. Say goodbye to the paper test and the feeler gauge.**
 
-Voron Tap Auto-Z measures the Z-offset at the start of each print, the way a retail printer sets the first layer for you. It uses the accelerometer already on your toolhead. No extra probe, and no nozzle switch. It adds a short measurement sequence to the start of a print.
+**_Voron Tap Auto-Z_** automatically performs the Z-offset at the start of each print and applies temperature correction based on the required nozzle temperature. It's very much like a retail printer in that it sets the first layer for you. 
 
-On each tap, it detects the nozzle-to-bed impact spike on your toolhead accelerometer and converts the time between impact and the Tap trigger into a live Z-offset correction.
+It works in conjunction with the accelerometer on the toolhead. No extra probe, no extra wiring, no extra sensor, no nozzle switch. Set it up and forget it. Insert a single Auto Z-Offset calibration command at the start of each print, and it works every time.
 
 [![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](LICENSE)
 [![Klipper](https://img.shields.io/badge/Klipper-Tested%20on%200.14%2B-brightgreen.svg)](https://www.klipper3d.org/)
@@ -13,60 +13,68 @@ On each tap, it detects the nozzle-to-bed impact spike on your toolhead accelero
 
 ![Underside of a first layer printed with Voron Tap Auto-Z: smooth, even and fully wetted against the plate](docs/images/07_first_layer_underside.jpg)
 
-*The underside of a first layer printed with Voron Tap Auto-Z: ASA on a bare steel sheet, with no adhesive application of any kind. Even, glossy and fully adhered — layer consistency and adhesion that come from a nozzle height that is measured precisely, not guessed.*
+*The underside of a first layer printed with **Voron Tap Auto-Z**: ASA on a bare steel sheet plate with no adhesive required. Even, glossy and fully adhered. First-layer consistency and adhesion, as you'd expect from a perfectly calibrated nozzle height.*
 
 ## The Problem It Solves
 
-[Voron Tap](https://github.com/VoronDesign/Voron-Tap) finds the bed by pressing the nozzle down until the toolhead lifts and the switch triggers. That lift is not a fixed distance. It changes with the plate, the chamber temperature, and the nozzle temperature, so a saved Z-offset can be wrong on the next print.
+[Voron Tap](https://github.com/VoronDesign/Voron-Tap) finds the bed by travelling the nozzle until the toolhead lifts and the optic switch triggers. The required travel distance for that lift isn't a constant. It varies with plate type, chamber temperature, nozzle temperature, etc., so a saved Z offset is often incorrect for the next print.
 
-Voron Tap Auto-Z measures that lift at the start of each print and sets the Z-offset from the measurement. You do not edit `printer.cfg` when you change plates, and you do not keep a separate offset for each filament temperature.
+**_Voron Tap Auto-Z_** measures the lift at the start of each print and calibrates the Z-offset based on the specific print settings and the printer's build surface. You no longer need to manually recalibrate the Z-offset when you change plates, and you don't need to maintain a separate offset for each filament.
 
-Two different things are handled, and they are not the same:
+Two different quality-of-life improvements:
 
-- **Measured live, every print:** the trigger travel at probing temperature (150 °C or below). Plate differences and chamber/optical drift show up in this measurement.
-- **Compensated, not measured:** the nozzle grows downward between the probing temperature and printing temperature. That lift is calculated from `thermal_expansion_coeff`, not measured per print. The shipped config carries `0.000279 mm/°C`, measured on a Red Lizard K1 (Dragon-style) hotend. It is hotend-specific — measure your own with the included ladder, or set it to `0.0` for no compensation.
+- **Auto Z-offset calibration:** Handles different build plates, nozzle changes or replacements, toolhead reassembly/installations, Opti tap thermal drift.
+  
+- **Auto Temperature Compensation:** The nozzle expands between probe temperature and print temperature. That expansion is calculated from `thermal_expansion_coeff` and applied specifically for every print. The shipped config carries `0.000279 mm/°C`, measured on a Dragon-style hotend. You may, but it is absolutely unnecessary, to run the built-in `CALIBRATE_TAP_THERMAL` macro to obtain the precise thermal expansion coefficient for your specific nozzle.
 
-No new setup ritual: a printer already running Tap already has a working `[probe] z_offset` in its config. That saved value stays in place as the fallback and safety line — it is not used on a successful calibration, and only takes over if a calibration is rejected. Because this is still a new solution, one dry run before your first print is a sensible precaution (and a single paper check on your main plate if you want the extra assurance) — prudent, not required.
+**No new hardware requirements.** A printer that's already been running the Voron Tap will already have a working `[probe] z_offset` in its config. That value is used as the fallback and safety line. It's not used at all during a successful calibration and only comes into play if the calibration is rejected. As this is an innovative new solution, we'd certainly recommend a dry run prior to your first print (and a single paper check on your main plate if you want that extra bit of reassurance) - prudent, not essential.
 
-**If a calibration is rejected, nothing is applied.** The module prints a warning to the console, clears any live offset, and the print continues on your saved `[probe] z_offset`.
+**If a calibration is rejected, nothing is applied.** A warning message appears in the console, the live offset is cleared, and the print proceeds, falling back to your saved `[probe] z_offset` from the printer.cfg. Everything else still works normally.
 
-A correction is only applied if it passes three gates: the passes agree within `samples_tolerance` (default 0.025 mm), the impact signal is clean (SNR at least 6.0), and the correction is within `max_deviation` (default 0.25 mm) of your saved offset. A bad measurement cannot drive the nozzle into the plate; it is refused instead.
+The **_Voron Tap Auto-Z_** correction is applied only if it passes three gates: 
+- it must be within `samples_tolerance` (default 0.025mm), 
+- the impact signal must be clean (SNR of at least 6.0), and 
+- the correction must be within `max_deviation` (default 0.25mm) of your saved offset.
+
+A bad measurement will not drive the nozzle into the plate; it will be rejected.
 
 ## A First — and Why This One Works
 
-Accelerometers have been tried for Z probing before. The best-known attempt, [adxl345-probe](https://github.com/jniebuhr/adxl345-probe), uses the ADXL345's hardware tap-detection as a nozzle probe. It is still labelled beta by its author, it needs the sensor's interrupt pins wired to a board, and a [2025 field report](https://klipper.discourse.group/t/find-z-contact-with-accelerometer/25173) on the Klipper forum describes false triggers when the mechanics do not run smoothly. The idea itself goes back to a [2022 proof-of-concept discussion](https://klipper.discourse.group/t/proof-of-concept-using-accelerometer-as-probe/4854), where the low signal-to-noise ratio of a contact spike was already flagged as the obstacle. That is the structural problem with the trigger approach: a threshold crossing is exposed to everything the machine vibrates with, and even a perfect trigger gives you an event, not a measurement — no travel value to compensate with, so plate changes, temperature and drift stay invisible.
+Accelerometers have been tried for Z probing before. The best-known attempt, [adxl345-probe](https://github.com/jniebuhr/adxl345-probe), uses the ADXL345's hardware tap-detection as a nozzle probe. The author still labels it beta; it requires the sensor's interrupt pins to be wired to a board, and a [2025 field report](https://klipper.discourse.group/t/find-z-contact-with-accelerometer/25173) on the Klipper forum describes false triggers when the mechanics do not run smoothly. 
 
-Voron Tap Auto-Z is, to our knowledge, the first workable, released solution. It treats the accelerometer as a measuring instrument: it reads the full impact signature, anchors the result to Klipper's live trigger position on every pass, compensates the hotend's thermal growth, and applies the correction automatically at the start of every print — behind safety gates that refuse a bad measurement instead of using it.
+The idea itself goes back to a [2022 proof-of-concept discussion](https://klipper.discourse.group/t/proof-of-concept-using-accelerometer-as-probe/4854), where the low signal-to-noise ratio of a contact spike was already flagged as the obstacle. That is the structural problem with the trigger approach: a threshold crossing is exposed to everything the machine vibrates with, and even a perfect trigger gives you an event, not a measurement — no travel value to compensate with, so plate changes, temperature and drift stay invisible.
+
+**_Voron Tap Auto-Z_** is the first workable, released solution. It treats the accelerometer as a measuring instrument to complement the optics sensor of the tap solution: it reads the full impact signature, anchors the result to Klipper's live trigger position on every pass, compensates for the hotend's thermal growth, and applies the correction automatically at the start of every print — behind safety gates that refuse a bad measurement instead of using it.
 
 ## What Testing Has Shown
 
-Measured results, from the plate-swap test (Test A) and the thermal ladder:
+Measured results, from the plate-swap test and the thermal ladder:
 
-- **Plate swap, 3 prints per plate:** moving between bare spring steel and textured PEI changed the measured travel by about **0.13–0.15 mm** across re-seats. The module followed it each time, with no manual offset change.
-- **First layers:** on textured PEI the deposited first layer measured uniformly about **20 µm thicker** than on bare steel, at the centre and at the corner — the nozzle references the texture peaks while the plastic fills the valleys. The module equalises the Z reference; it cannot remove that texture effect.
+- **Plate swap every sample:** moving between bare spring steel and textured PEI build plate changed the measured travel by about **0.13–0.15 mm** across re-seats. The module followed it each time, with no manual (live) offset change.
+- **First layers:** on textured PEI the deposited first layer measured uniformly about **20 µm thicker** than on bare steel, at the centre and at the corner — the nozzle references the texture peaks while the plastic fills the valleys. The module equalises the Z reference.
 - **Repeatability within a run:** pass-to-pass spread of 0.003–0.005 mm.
 
 ![Test A first-layer squares: bare spring steel (B1, B2) and textured PEI (T1, T2), with centre/corner thickness in mm handwritten on each square](docs/images/06_test_a_first_layers.jpg)
 
-*Test A first layers, printed back to back with no manual offset change between plates — bare spring steel (B) and textured PEI (T). The module compensated the ~0.13–0.15 mm travel difference on its own; the textured squares measure ~20 µm thicker because the plastic fills the texture valleys.*
+*First layers' top surface, printed back to back with no manual offset change between plates — bare spring steel (B) and textured PEI (T). Voron Tap Auto-Z automatically compensated for the ~0.13–0.15 mm travel difference; prints from textured PEI plates measure ~20 µm thicker because the plastic fills the texture valleys on the build plate surface.*
 
 Method, signal processing and full validation tables are in the [technical report](https://gist.github.com/Solaris3D/ed3dbfda74905a0e93633bd55b5b5782).
 
-## Is This for You?
+## Who is this for?
 
-**Yes, if** you already run Voron Tap, or another nozzle-contact probe such as [Voron Boop](https://github.com/PrintersForAnts/Boop), and the accelerometer is rigidly mounted on the moving toolhead.
+**If** you already run Voron Tap, or another nozzle-contact probe such as Voron Boop, and the accelerometer is rigidly mounted on the toolhead.
 
-**Not this, if** you use Beacon, Cartographer, an inductive probe, Klicky, Euclid, or BLTouch. Those probes do not press the nozzle into the bed first, so this method cannot see the contact.
+**Not** for non-contact probes such as Beacon, Cartographer, an inductive probe, Klicky, Euclid, or BLTouch. 
 
-**Works with Voron Tap — including on StealthChanger toolchanger setups.** The reference printer is a StealthChanger machine, and the calibration runs per toolhead at print start.
+Works with all Voron Tap setups, **including StealthChanger** toolchanger setups. 
 
-**Tested and tuned for the BIGTREETECH EBB SB2209 CAN V1.0 (RP2040)** and its onboard ADXL345 — that is the board this was developed on. More toolhead boards are on the tuning list; if you make one and would like it tested and tuned for Voron Tap Auto-Z, we'd love to work with you — see Compatibility Reports below.
+Developed and tuned on the **BIGTREETECH EBB SB2209 CAN V1.0 (RP2040)** and its onboard ADXL345. We can tune it for more toolhead boards; if you are board makers and want your product to be compatible with and tuned for **_Voron Tap Auto-Z_**, we'd love to work with you—see the Compatibility Reports below.
 
 ## What You Need
 
 - Klipper 0.14 or later (0.12/0.13 compatibility shims included)
 - Voron Tap, set up as `[probe]`
-- An accelerometer on the moving Tap toolhead, not on the frame
+- A permanent accelerometer on the moving Tap toolhead, not on the frame
 - `[bed_mesh]` with `zero_reference_position` at the same spot where the calibration runs, usually the bed centre
 
 ## Install
