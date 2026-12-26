@@ -62,7 +62,7 @@ Method, signal processing and full validation tables are in the [technical repor
 
 ## Who is this for?
 
-**If** you already run Voron Tap, or another nozzle-contact probe such as [Voron Boop](https://github.com/PrintersForAnts/Boop), and the accelerometer is rigidly mounted on the toolhead.
+**If** you already run [Voron Tap](https://github.com/VoronDesign/Voron-Tap), or another nozzle-contact probe such as [Voron Boop](https://github.com/PrintersForAnts/Boop), and the accelerometer is rigidly mounted on the toolhead.
 
 **Not** for non-contact probes such as Beacon, Cartographer, an inductive probe, Klicky, Euclid, or BLTouch. 
 
