@@ -4,7 +4,7 @@
 
 **_Voron Tap Auto-Z_** automatically performs the Z-offset at the start of each print and applies temperature correction based on the required nozzle temperature. It's very much like a retail printer in that it sets the first layer for you. 
 
-It works in conjunction with the accelerometer on the toolhead. No extra probe, no extra sensor, no nozzle switch. Set it up and forget it. Simply insert a single Auto Z-Offset calibration command in the `START_PRINT` macro.
+It works in conjunction with the accelerometer on the toolhead. No extra probe, no extra sensor, no nozzle switch. Set it up and forget it. Insert a single Auto Z-Offset calibration command at the start of each print.
 
 [![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](LICENSE)
 [![Klipper](https://img.shields.io/badge/Klipper-Tested%20on%200.14%2B-brightgreen.svg)](https://www.klipper3d.org/)
@@ -58,7 +58,7 @@ Measured results, from the plate-swap test and the thermal ladder:
 
 Method, signal processing and full validation tables are in the [technical report](https://gist.github.com/Solaris3D/ed3dbfda74905a0e93633bd55b5b5782).
 
-<img src="docs/images/image-a9f6d751.png" width="22" alt="Ko-fi"> If you no longer need to perform manual Z-offset adjustment, you can support DavM on Ko-fi: https://ko-fi.com/davm <img src="docs/images/image-a9f6d751.png" width="22" alt="Ko-fi">
+<img src="docs/images/image-a9f6d751.png" width="22" alt="Ko-fi"> If you no longer set the Z-offset by hand before every print, you can support DavM on Ko-fi: https://ko-fi.com/davm <img src="docs/images/image-a9f6d751.png" width="22" alt="Ko-fi">
 
 ## Who is this for?
 
