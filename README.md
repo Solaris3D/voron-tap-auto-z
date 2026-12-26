@@ -200,6 +200,10 @@ cd ~/voron-tap-auto-z
 
 <img src="docs/images/image-a9f6d751.png" width="22" alt="Ko-fi"> If this project has been useful on your printer, you can support DavM on Ko-fi: https://ko-fi.com/davm <img src="docs/images/image-a9f6d751.png" width="22" alt="Ko-fi">
 
+## Third-Party Products
+
+Voron Tap Auto-Z is an independent open-source project by DavM. Third-party products that work with it, including the toolhead boards listed above, are not made, approved or endorsed by DavM unless stated otherwise in writing.
+
 ## License
 
 Licensed under the [GNU General Public License v3.0](LICENSE), to match Klipper.
