@@ -89,6 +89,15 @@ Worked examples, both real runs on the reference printer:
 - **ACCEPT** — medians 0.0360 / 0.0510 / 0.0660 / 0.0810 mm, return 0.0410 mm; drift +5.0 µm against a fitted lift of 41.8 µm (12%); corrected points 0.0 / 13.9 / 27.9 / 41.8 µm. Verdict value: **0.000279 mm/°C** — this is the shipped default.
 - **DO NOT USE** — slope fitted 0.000616, but R² 0.70, drift +110 µm against a fitted lift of 92 µm (119%), corrected points 0.0 / +0.2 / +90.4 / +72.7 µm (the 300 °C point reads *below* the 250 °C point). The toolhead had started stone cold and warmed throughout the run. The fitted number is an artefact; the default stays.
 
+### Using with Klipper's `[z_thermal_adjust]`
+
+Klipper's own `[z_thermal_adjust]` compensates Z movement as temperatures change, and it can overlap with this module's `thermal_expansion_coeff`. Mainline Klipper allows only one `[z_thermal_adjust]` section, so a printer runs it in one of two ways:
+
+- **Keyed to the extruder** — Klipper's Load Cell documentation prescribes this for nozzle growth (`sensor_list: extruder`, a negative `temp_coeff`, around −0.00045 mm/°C in the documented example); Kalico exposes the same idea as `[z_thermal_adjust nozzle]`, with an automated `Z_THERMAL_ADJUST_CALIBRATE`. This corrects the *same* nozzle growth that `thermal_expansion_coeff` corrects. **Never run both.** Either remove the extruder-referenced `[z_thermal_adjust]` section, or set `thermal_expansion_coeff: 0.0` in `[tap_auto_z]`. Over a 150 → 270 °C heat-up, running both double-counts roughly 30–55 µm of lift.
+- **Keyed to a frame sensor** — this compensates frame expansion, a different movement, and works alongside Tap Auto-Z. Keep the sequence tight: home Z (`G28 Z`) immediately before `AUTO_TAP_Z`, so the frame adjustment latched at homing and the calibration describe the same thermal state. If the frame keeps warming during the bed mesh that follows, the reference can be re-latched afterwards with `SET_Z_THERMAL_ADJUST REF_TEMP={printer.z_thermal_adjust.temperature}`.
+
+`tap_auto_z.py` cannot see an active `[z_thermal_adjust]` adjustment — its deviation guard compares against the saved offset only — so this check is yours to make once, at install time.
+
 ---
 
 ## 4. Dialing In `z_adjust` vs. Slicer First-Layer Flow
