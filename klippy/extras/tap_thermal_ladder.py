@@ -126,7 +126,7 @@ class TapThermalLadder:
         self.lift_speed = config.getfloat('lift_speed', 15.0, above=1.0)
         self.retract_dist = config.getfloat('retract_dist', 2.0, minval=1.0)
         self.samples = config.getint('samples', 5, minval=3)
-        self.dwell_sec = config.getfloat('dwell_sec', 120.0, minval=0.0)
+        self.dwell_sec = config.getfloat('dwell_sec', 300.0, minval=0.0)
 
         self.last_coeff = None
         self.last_slope_um_c = None
