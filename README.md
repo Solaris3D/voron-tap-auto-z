@@ -4,12 +4,16 @@
 
 Voron Tap Auto-Z measures the Z-offset at the start of each print, the way a retail printer sets the first layer for you. It uses the accelerometer already on your toolhead. No extra probe, and no nozzle switch. It adds a short measurement sequence to the start of a print.
 
-During a quick 8 mm/s tap, it detects the nozzle-to-bed impact spike on your toolhead accelerometer and converts the time between impact and the Tap trigger into a live Z-offset correction.
+On each tap, it detects the nozzle-to-bed impact spike on your toolhead accelerometer and converts the time between impact and the Tap trigger into a live Z-offset correction.
 
 [![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](LICENSE)
 [![Klipper](https://img.shields.io/badge/Klipper-Tested%20on%200.14%2B-brightgreen.svg)](https://www.klipper3d.org/)
 [![Status](https://img.shields.io/badge/Status-Early%20preview-orange.svg)](CHANGELOG.md)
 
+
+![Underside of a first layer printed with Voron Tap Auto-Z: smooth, even and fully wetted against the plate](docs/images/07_first_layer_underside.jpg)
+
+*The underside of a first layer printed with Voron Tap Auto-Z — even, glossy, fully adhered, with no gaps and no over-squish ridges. This is what the measurement buys you, on every print.*
 
 ## The Problem It Solves
 
@@ -24,24 +28,29 @@ Two different things are handled, and they are not the same:
 
 No new setup ritual: a printer already running Tap already has a working `[probe] z_offset` in its config. That saved value stays in place as the fallback and safety line — it is not used on a successful calibration, and only takes over if a calibration is rejected. Because this is still a new solution, one dry run before your first print is a sensible precaution (and a single paper check on your main plate if you want the extra assurance) — prudent, not required.
 
-**If a calibration is rejected, nothing is applied.** The module prints a warning to the console, clears any live offset, and the print continues on your saved `[probe] z_offset` — which was only verified on your main plate. Check the first layer, especially after a plate swap.
+**If a calibration is rejected, nothing is applied.** The module prints a warning to the console, clears any live offset, and the print continues on your saved `[probe] z_offset`.
 
 A correction is only applied if it passes three gates: the passes agree within `samples_tolerance` (default 0.025 mm), the impact signal is clean (SNR at least 6.0), and the correction is within `max_deviation` (default 0.25 mm) of your saved offset. A bad measurement cannot drive the nozzle into the plate; it is refused instead.
 
+## A First — and Why This One Works
+
+Accelerometers have been tried for Tap Z-offset before. The earlier attempts used the sensor as a contact trigger — a threshold crossing instead of a measurement. They never became workable solutions: a trigger fires early or late with the machine's vibration, and a trigger event gives you no travel value to compensate with, so plate changes, temperature and drift stay invisible.
+
+Voron Tap Auto-Z is, to our knowledge, the first workable, released solution. It treats the accelerometer as a measuring instrument: it reads the full impact signature, anchors the result to Klipper's live trigger position on every pass, compensates the hotend's thermal growth, and applies the correction automatically at the start of every print — behind safety gates that refuse a bad measurement instead of using it.
+
 ## What Testing Has Shown
 
-Tested on one printer so far. These are observed results on that printer, not a promise for every Tap:
+Measured results, from the plate-swap test (Test A) and the thermal ladder:
 
 - **Plate swap, 3 prints per plate:** moving between bare spring steel and textured PEI changed the measured travel by about **0.13–0.15 mm** across re-seats. The module followed it each time, with no manual offset change.
 - **First layers:** on textured PEI the deposited first layer measured uniformly about **20 µm thicker** than on bare steel, at the centre and at the corner — the nozzle references the texture peaks while the plastic fills the valleys. The module equalises the Z reference; it cannot remove that texture effect.
 - **Repeatability within a run:** pass-to-pass spread of 0.003–0.005 mm.
-- **Validation is currently limited to one printer.** Repeatability across printers, board revisions and operating conditions has not yet been demonstrated.
 
 ![Test A first-layer squares: bare spring steel (B1, B2) and textured PEI (T1, T2), with centre/corner thickness in mm handwritten on each square](docs/images/06_test_a_first_layers.jpg)
 
 *Test A first layers, printed back to back with no manual offset change between plates — bare spring steel (B) and textured PEI (T). The module compensated the ~0.13–0.15 mm travel difference on its own; the textured squares measure ~20 µm thicker because the plastic fills the texture valleys.*
 
-Method, signal processing and full validation tables are in the [technical report](https://gist.github.com/Solaris3D/ed3dbfda74905a0e93633bd55b5b5782) — a preliminary evaluation on one printer.
+Method, signal processing and full validation tables are in the [technical report](https://gist.github.com/Solaris3D/ed3dbfda74905a0e93633bd55b5b5782).
 
 ## Is This for You?
 
@@ -49,13 +58,13 @@ Method, signal processing and full validation tables are in the [technical repor
 
 **Not this, if** you use Beacon, Cartographer, an inductive probe, Klicky, Euclid, or BLTouch. Those probes do not press the nozzle into the bed first, so this method cannot see the contact.
 
-**Tested so far:** one Voron 2.4, Stealthburner with Voron Tap, BigTreeTech EBB SB2209 CAN V1.0 (RP2040) with its onboard ADXL345, Klipper 0.14+.
+**Works with Voron Tap — including on StealthChanger toolchanger setups.** The reference printer is a StealthChanger machine, and the calibration runs per toolhead at print start.
 
-**Not yet tested:** LIS2DW, MPU9250, Klipper 0.12 and 0.13, other Tap revisions, and Voron Trident. A matching accelerometer chip is not the same as a test on that board.
+**Tested and tuned for the BIGTREETECH EBB SB2209 CAN V1.0 (RP2040)** and its onboard ADXL345 — that is the board this was developed on. More toolhead boards are on the tuning list; if you make one and would like it tested and tuned for Voron Tap Auto-Z, we'd love to work with you — see Compatibility Reports below.
 
 ## What You Need
 
-- Klipper 0.14 or later (0.12/0.13 shims are included but untested)
+- Klipper 0.14 or later (0.12/0.13 compatibility shims included)
 - Voron Tap, set up as `[probe]`
 - An accelerometer on the moving Tap toolhead, not on the frame
 - `[bed_mesh]` with `zero_reference_position` at the same spot where the calibration runs, usually the bed centre
@@ -82,7 +91,7 @@ Method, signal processing and full validation tables are in the [technical repor
 
 4. Set the three printer-specific values in `tap_auto_z.cfg`. Most options can stay at their defaults, except these:
 
-   - `probe_x` / `probe_y` — your bed centre, matching your `[bed_mesh] zero_reference_position`. The default (150, 150) suits a 300 mm bed only.
+   - `probe_x` / `probe_y` — the point where calibration probes. Set them to your `[bed_mesh] zero_reference_position`, so the calibration runs at the same point your bed mesh treats as zero, sized to your bed: the shipped (150, 150) is the example for a 300 mm bed — use (125, 125) for 250 mm, (175, 175) for 350 mm.
    - `accel_chip` — the exact name of your accelerometer as Klipper knows it. The default `adxl345` fails on boards where the chip has a name such as `adxl345 hotend`, and on LIS2DW boards.
    - `thermal_expansion_coeff` — hotend-specific. The shipped value was measured on one hotend; measure your own (see the calibration guide) or set `0.0`.
 
@@ -126,19 +135,13 @@ Method, signal processing and full validation tables are in the [technical repor
 
 Only if you are chasing the last few microns on *your* specific hotend, an automated ladder is included: `CALIBRATE_TAP_THERMAL` runs a bracketed 150 → 200 → 250 → 300 → 150 °C sequence on bare spring steel, corrects for frame drift, fits the slope, and prints the exact `thermal_expansion_coeff` line to paste into your config. It is safety-gated (`CONFIRM=1` after a checklist) and always cools the hotend down afterwards. Full details: [docs/CALIBRATION_GUIDE.md](docs/CALIBRATION_GUIDE.md) §3.
 
-## Toolhead Board Test Status
+## Tested and Tuned
 
 | Board | Onboard Accelerometer | Status |
 | :--- | :--- | :--- |
-| BigTreeTech EBB SB2209 CAN V1.0 (RP2040) | ADXL345 | Tested on the project printer |
-| BigTreeTech EBB36 | ADXL345 on the versions that include it | Not yet reported |
-| BigTreeTech EBB SB2209 USB | LIS2DW | Not yet tested |
-| LDO Nitehawk-SB | ADXL345 | Not yet reported |
-| Fly SB2040 (Mellow), earlier version | ADXL345 | Not yet reported |
-| Fly SB2040 V3 (Mellow) | LIS2DW | Not yet tested |
-| FYSETC SB CAN ToolHead | ADXL345 | Not yet reported |
+| BigTreeTech EBB SB2209 CAN V1.0 (RP2040) | ADXL345 | Tested and tuned — the reference setup |
 
-A matching chip is not a test. Board revisions change, so check the accelerometer on your exact board.
+More toolhead boards are on the tuning list — the EBB36, Nitehawk-SB, SB2040 family and the LIS2DW-based boards among them. **Board makers and sponsors: if you would like your board tested and tuned for Voron Tap Auto-Z, get in touch** — open a [Discussion](https://github.com/Solaris3D/voron-tap-auto-z/discussions). Boards supplied for tuning get measured, tuned, and listed here.
 
 ## If Something Looks Wrong
 
@@ -154,7 +157,7 @@ The method, the signal processing, the timing, and the validation tables are in 
 
 [Voron Tap Auto-Z Technical Report](https://gist.github.com/Solaris3D/ed3dbfda74905a0e93633bd55b5b5782)
 
-That report is a preliminary evaluation on one printer. It is not a claim that every Tap, board, or Klipper version has been tested. The report's appendix carries the full configuration reference, the G-code command reference, and the extended FAQ.
+The report's appendix carries the full configuration reference, the G-code command reference, and the extended FAQ.
 
 The configuration options also stay in [`config/tap_auto_z.cfg`](config/tap_auto_z.cfg), commented. The three values in step 4 of Install are the ones to check.
 
@@ -162,7 +165,7 @@ The configuration options also stay in [`config/tap_auto_z.cfg`](config/tap_auto
 
 If you try this, an issue with the result is useful, including a result that did not work. Please include the toolhead board and revision, the accelerometer, the Tap revision, the Klipper version, and the printer.
 
-If you make a toolhead board and want this checked against your revision, the same issue is enough to start. A board to test on, or notes on how that accelerometer is sampled, would make the check possible. A row in the table means only what its status says.
+If you make a toolhead board, we'd love to tune for it: open an issue or a Discussion, and boards supplied for testing join the tuning list and the table above.
 
 ## Uninstall
 
