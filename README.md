@@ -1,8 +1,8 @@
 # Voron Tap Auto-Z
 
-**Consistent first layers, no more need for manual Z-offset calibration. Say goodbye to the paper test and the feeler gauge.**
+**Consistent first layers, no need for manual Z-offset calibration. Say goodbye to the paper test and the feeler gauge.**
 
-**_Voron Tap Auto-Z_** automatically performs the Z-offset at the start of each print and applies temperature correction based on the required nozzle temperature. It's very much like a retail printer in that it sets the first layer for you. 
+**_Voron Tap Auto-Z_** automatically performs the Z-offset at the start of each print and applies temperature correction based on the required nozzle temperature. It works like a retail printer by setting the first layer for you. 
 
 It works in conjunction with the accelerometer on the toolhead. No extra probe, no extra sensor, no nozzle switch. Set it up and forget it. Simply insert a single Auto Z-Offset calibration command in the `START_PRINT` macro.
 
@@ -17,7 +17,7 @@ It works in conjunction with the accelerometer on the toolhead. No extra probe, 
 
 ## The Problem It Solves
 
-[Voron Tap](https://github.com/VoronDesign/Voron-Tap) finds the bed by travelling the nozzle until the toolhead lifts and the optic switch triggers. The required travel distance for that lift isn't a constant. It varies with plate type, chamber temperature, nozzle temperature, etc., so a saved Z offset is often incorrect for the next print.
+[Voron Tap](https://github.com/VoronDesign/Voron-Tap) finds the bed by moving the nozzle until the toolhead lifts and the optic switch triggers. The required travel distance for that lift isn't a constant. It varies with plate type, chamber temperature, nozzle temperature, etc., so a saved Z offset is often incorrect for the next print.
 
 **_Voron Tap Auto-Z_** measures the lift at the start of each print and calibrates the Z-offset based on the specific print settings and the printer's build surface. You no longer need to manually recalibrate the Z-offset when you change plates, and you don't need to maintain a separate offset for each filament.
 
@@ -181,15 +181,15 @@ The method, the signal processing, the timing, and the validation tables are in 
 
 [Voron Tap Auto-Z Technical Report](https://gist.github.com/Solaris3D/ed3dbfda74905a0e93633bd55b5b5782)
 
-The report's appendix carries the full configuration reference, the G-code command reference, and the extended FAQ.
+The full config reference, G-code command reference and the extended FAQ are all in the appendix of the report.
 
-The configuration options also stay in [`config/tap_auto_z.cfg`](config/tap_auto_z.cfg), commented. The three values in step 4 of Install are the ones to check.
+The config options are also in [`config/tap_auto_z.cfg`](config/tap_auto_z.cfg), (commented out). The three values to check in step 4 of Install are the ones listed there.
 
 ## Compatibility Reports
 
-If you try this, an issue with the result is useful, including a result that did not work. Please include the toolhead board and revision, the accelerometer, the Tap revision, the Klipper version, and the printer.
+If you go down this route, a result that doesn't work is useful (i.e., a failure). Please include the toolhead board and revision, the accelerometer, the Tap revision, the Klipper version and the printer.
 
-If you make a toolhead board, we'd love to tune for it: open an issue or a Discussion, and boards supplied for testing get measured, tuned, and added to the table above.
+If you're making a toolhead board, we'd be more than happy to tune one up for you. Just open an issue or a Discussion, and we'll measure, tune, and add the boards supplied for testing to the table above.
 
 ## Uninstall
 
