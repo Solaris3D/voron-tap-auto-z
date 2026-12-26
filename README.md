@@ -58,6 +58,8 @@ Measured results, from the plate-swap test and the thermal ladder:
 
 Method, signal processing and full validation tables are in the [technical report](https://gist.github.com/Solaris3D/ed3dbfda74905a0e93633bd55b5b5782).
 
+If you no longer set the Z-offset by hand before every print, you can support DavM on Ko-fi: https://ko-fi.com/davm
+
 ## Who is this for?
 
 **If** you already run Voron Tap, or another nozzle-contact probe such as [Voron Boop](https://github.com/PrintersForAnts/Boop), and the accelerometer is rigidly mounted on the toolhead.
@@ -179,6 +181,8 @@ If you make a toolhead board, we'd love to tune for it: open an issue or a Discu
 cd ~/voron-tap-auto-z
 ./scripts/uninstall.sh
 ```
+
+If this project has been useful on your printer, you can support DavM on Ko-fi: https://ko-fi.com/davm
 
 ## License
 
