@@ -13,11 +13,11 @@ On each tap, it detects the nozzle-to-bed impact spike on your toolhead accelero
 
 ![Underside of a first layer printed with Voron Tap Auto-Z: smooth, even and fully wetted against the plate](docs/images/07_first_layer_underside.jpg)
 
-*The underside of a first layer printed with Voron Tap Auto-Z — even, glossy, fully adhered, with no gaps and no over-squish ridges. This is what the measurement buys you, on every print.*
+*The underside of a first layer printed with Voron Tap Auto-Z: ASA on a bare steel sheet, with no adhesive application of any kind. Even, glossy and fully adhered — layer consistency and adhesion that come from a nozzle height that is measured precisely, not guessed.*
 
 ## The Problem It Solves
 
-Voron Tap finds the bed by pressing the nozzle down until the toolhead lifts and the switch triggers. That lift is not a fixed distance. It changes with the plate, the chamber temperature, and the nozzle temperature, so a saved Z-offset can be wrong on the next print.
+[Voron Tap](https://github.com/VoronDesign/Voron-Tap) finds the bed by pressing the nozzle down until the toolhead lifts and the switch triggers. That lift is not a fixed distance. It changes with the plate, the chamber temperature, and the nozzle temperature, so a saved Z-offset can be wrong on the next print.
 
 Voron Tap Auto-Z measures that lift at the start of each print and sets the Z-offset from the measurement. You do not edit `printer.cfg` when you change plates, and you do not keep a separate offset for each filament temperature.
 
@@ -34,7 +34,7 @@ A correction is only applied if it passes three gates: the passes agree within `
 
 ## A First — and Why This One Works
 
-Accelerometers have been tried for Tap Z-offset before. The earlier attempts used the sensor as a contact trigger — a threshold crossing instead of a measurement. They never became workable solutions: a trigger fires early or late with the machine's vibration, and a trigger event gives you no travel value to compensate with, so plate changes, temperature and drift stay invisible.
+Accelerometers have been tried for Z probing before. The best-known attempt, [adxl345-probe](https://github.com/jniebuhr/adxl345-probe), uses the ADXL345's hardware tap-detection as a nozzle probe. It is still labelled beta by its author, it needs the sensor's interrupt pins wired to a board, and a [2025 field report](https://klipper.discourse.group/t/find-z-contact-with-accelerometer/25173) on the Klipper forum describes false triggers when the mechanics do not run smoothly. The idea itself goes back to a [2022 proof-of-concept discussion](https://klipper.discourse.group/t/proof-of-concept-using-accelerometer-as-probe/4854), where the low signal-to-noise ratio of a contact spike was already flagged as the obstacle. That is the structural problem with the trigger approach: a threshold crossing is exposed to everything the machine vibrates with, and even a perfect trigger gives you an event, not a measurement — no travel value to compensate with, so plate changes, temperature and drift stay invisible.
 
 Voron Tap Auto-Z is, to our knowledge, the first workable, released solution. It treats the accelerometer as a measuring instrument: it reads the full impact signature, anchors the result to Klipper's live trigger position on every pass, compensates the hotend's thermal growth, and applies the correction automatically at the start of every print — behind safety gates that refuse a bad measurement instead of using it.
 
@@ -54,7 +54,7 @@ Method, signal processing and full validation tables are in the [technical repor
 
 ## Is This for You?
 
-**Yes, if** you already run Voron Tap, or another nozzle-contact probe such as Voron Boop, and the accelerometer is rigidly mounted on the moving toolhead.
+**Yes, if** you already run Voron Tap, or another nozzle-contact probe such as [Voron Boop](https://github.com/PrintersForAnts/Boop), and the accelerometer is rigidly mounted on the moving toolhead.
 
 **Not this, if** you use Beacon, Cartographer, an inductive probe, Klicky, Euclid, or BLTouch. Those probes do not press the nozzle into the bed first, so this method cannot see the contact.
 
