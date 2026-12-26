@@ -49,7 +49,7 @@ For Voron Tap builds that already have a permanently mounted toolhead accelerome
 Measured results, from the plate-swap test and the thermal ladder:
 
 - **Plate swap every sample:** moving between smooth and textured build plates changed the measured travel by about **0.13–0.15 mm** across re-seats. The module followed it each time, with no manual (live) offset change.
-- **First layers:** on textured PEI the deposited first layer measured uniformly about **20 µm thicker** than on smooth bare steel plate, at the centre and at the corner — the nozzle references the texture peaks while the plastic fills the valleys. The module equalises the Z reference.
+- **First layers:** on textured PEI the first deposited layer measured uniformly about **20 µm thicker** than on smooth bare steel plate, at the centre and at the corner — the nozzle references the texture peaks while the plastic fills the valleys. The module equalises the Z reference.
 - **Repeatability within a run:** pass-to-pass spread of 0.003–0.005 mm.
 
 ![Test A first-layer squares: bare spring steel (B1, B2) and textured PEI (T1, T2), with centre/corner thickness in mm handwritten on each square](docs/images/06_test_a_first_layers.jpg)
@@ -72,7 +72,7 @@ Method, signal processing and full validation tables are in the [technical repor
 
 Works with all Voron Tap setups, **including [StealthChanger](https://github.com/DraftShift/StealthChanger)** toolchanger setups. 
 
-Developed and tuned on the **[BIGTREETECH EBB SB2209 CAN V1.0 (RP2040)](https://github.com/bigtreetech/EBB/tree/master/EBB%20SB2209%20CAN%20(RP2040))** and its onboard ADXL345. We can tune it for more toolhead boards; if you are board makers and want your product to be compatible with and tuned for **_Voron Tap Auto-Z_**, we'd love to work with you—see the Compatibility Reports below.
+Developed and tuned on the **[BIGTREETECH EBB SB2209 CAN V1.0 (RP2040)](https://github.com/bigtreetech/EBB/tree/master/EBB%20SB2209%20CAN%20(RP2040))** and its onboard ADXL345. We can tune it for more toolhead boards; if you are board makers and want your product compatible with and tuned for **_Voron Tap Auto-Z_**, we'd love to work with you—see the Compatibility Reports below.
 
 ## What You Need
 
