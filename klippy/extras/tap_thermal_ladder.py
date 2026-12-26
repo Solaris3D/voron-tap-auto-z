@@ -346,20 +346,108 @@ class TapThermalLadder:
             % (res['slope_um_c'], res['intercept_um'], res['r2'],
                max(abs(r) for r in res['residuals_um']))
         )
-        if res['coeff_mm_c'] <= 0.0:
+
+        # Acceptance gates
+        forward_steps = [s for s in res['steps'] if not s['is_return']]
+        temp_span = (
+            max(s['temp'] for s in forward_steps) - res['t_anchor']
+            if forward_steps else 150.0
+        )
+        if temp_span <= 0.0:
+            temp_span = 150.0
+
+        # (a) Positive slope
+        slope_ok = res['slope_um_c'] > 0.0
+        gcmd.respond_info(
+            "Slope check: %s (slope %+.4f um/C; limit > 0.0)"
+            % ("PASS" if slope_ok else "FAIL", res['slope_um_c'])
+        )
+
+        # (b) Linearity R^2 >= 0.90
+        r2_ok = res['r2'] >= 0.90
+        gcmd.respond_info(
+            "R^2 check: %s (R^2=%.4f; limit >= 0.90)"
+            % ("PASS" if r2_ok else "FAIL", res['r2'])
+        )
+
+        # (c) |baseline drift| <= 25% of fitted full-span lift (slope * span)
+        fitted_lift_um = res['slope_um_c'] * temp_span
+        if fitted_lift_um > 0.0:
+            drift_pct = (abs(res['drift_um']) / fitted_lift_um) * 100.0
+            drift_ok = abs(res['drift_um']) <= (0.25 * fitted_lift_um)
             gcmd.respond_info(
-                "WARNING: Non-positive slope (%.6f mm/C). Check nozzle cleanliness, "
-                "thermal soak stability, and bare-steel contact before using."
-                % res['coeff_mm_c']
+                "Drift check: %s (drift %+.1f um is %.0f%% of fitted lift "
+                "%.1f um; limit 25%%)"
+                % ("PASS" if drift_ok else "FAIL",
+                   res['drift_um'], drift_pct, fitted_lift_um)
             )
         else:
+            drift_ok = False
+            gcmd.respond_info(
+                "Drift check: FAIL (drift %+.1f um; fitted lift %.1f um <= 0; "
+                "limit 25%%)"
+                % (res['drift_um'], fitted_lift_um)
+            )
+
+        # (d) Monotonic non-decreasing drift-corrected ramp steps (5 um tolerance)
+        min_step_um = None
+        min_step_pair = (0.0, 0.0)
+        for i in range(1, len(forward_steps)):
+            delta_um = (
+                forward_steps[i]['corr_um'] - forward_steps[i - 1]['corr_um']
+            )
+            if min_step_um is None or delta_um < min_step_um:
+                min_step_um = delta_um
+                min_step_pair = (
+                    forward_steps[i - 1]['temp'],
+                    forward_steps[i]['temp'],
+                )
+        if min_step_um is None:
+            mono_ok = False
+            gcmd.respond_info(
+                "Monotonicity check: FAIL (insufficient steps; tolerance 5.0 um)"
+            )
+        else:
+            mono_ok = min_step_um >= -5.0
+            gcmd.respond_info(
+                "Monotonicity check: %s (min step %+.1f um at %.0f->%.0f C; "
+                "tolerance 5.0 um)"
+                % ("PASS" if mono_ok else "FAIL",
+                   min_step_um, min_step_pair[0], min_step_pair[1])
+            )
+
+        # Verdict
+        if slope_ok and r2_ok and drift_ok and mono_ok:
+            gcmd.respond_info(
+                "RESULT: ACCEPT — this coefficient is safe to use."
+            )
             lift_270 = (270.0 - res['t_anchor']) * res['coeff_mm_c']
             gcmd.respond_info(
                 "Implied lift at 270 C (vs %.0f C): %+.4f mm (%+.1f um)"
                 % (res['t_anchor'], lift_270, lift_270 * 1000.0)
             )
             gcmd.respond_info("Paste into tap_auto_z.cfg under [tap_auto_z]:")
-            gcmd.respond_info("  thermal_expansion_coeff: %.6f" % res['coeff_mm_c'])
+            gcmd.respond_info(
+                "  thermal_expansion_coeff: %.6f" % res['coeff_mm_c']
+            )
+        else:
+            gcmd.respond_info(
+                "RESULT: DO NOT USE — do not paste this value."
+            )
+            gcmd.respond_info(
+                "Fitted coefficient: %.6f mm/C (diagnostic only — not for use)"
+                % res['coeff_mm_c']
+            )
+            gcmd.respond_info(
+                "Keep the shipped default (or your previously configured value)."
+            )
+            gcmd.respond_info(
+                "Remediation: equilibrate the toolhead at 150 C for 20-30 min "
+                "before starting, keep the bed state unchanged for the whole "
+                "run (bed off throughout if ALLOW_COLD_BED=1, or fully "
+                "heat-soaked), ensure a clean nozzle on bare spring steel, "
+                "and re-run."
+            )
         gcmd.respond_info("===========================================================")
 
 
