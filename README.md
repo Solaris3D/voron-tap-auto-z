@@ -184,7 +184,7 @@ The configuration options also stay in [`config/tap_auto_z.cfg`](config/tap_auto
 
 If you try this, an issue with the result is useful, including a result that did not work. Please include the toolhead board and revision, the accelerometer, the Tap revision, the Klipper version, and the printer.
 
-If you make a toolhead board, we'd love to tune for it: open an issue or a Discussion, and boards supplied for testing join the tuning list and the table above.
+If you make a toolhead board, we'd love to tune for it: open an issue or a Discussion, and boards supplied for testing get measured, tuned, and added to the table above.
 
 ## Uninstall
 
