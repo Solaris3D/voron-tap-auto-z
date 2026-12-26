@@ -56,6 +56,11 @@ Measured results, from the plate-swap test and the thermal ladder:
 
 *First layers' top surface, printed back to back with no manual offset change between plates — bare spring steel (B) and textured PEI (T). Voron Tap Auto-Z automatically compensated for the ~0.13–0.15 mm travel difference; prints from textured PEI plates measure ~20 µm thicker because the plastic fills the texture valleys on the build plate surface.*
 
+<img src="docs/images/08_b1_bare_steel_top.jpg" width="49%" alt="B1 first-layer square on bare spring steel, centre/corner thickness 0.30/0.25 mm"> <img src="docs/images/09_t1_textured_pei_top.jpg" width="49%" alt="T1 first-layer square on textured PEI, centre/corner thickness 0.30/0.27 mm">
+<img src="docs/images/10_textured_underside.jpg" width="49%" alt="Underside of T3, carrying the textured PEI grain imprint"> <img src="docs/images/11_all_six_squares.jpg" width="49%" alt="All six Test A squares from the three plate-swap cycles, undersides">
+
+*Individual squares, cropped to the sheet: B1 on bare steel and T1 on textured PEI, centre/corner thickness handwritten on each; the underside of T3 with the PEI grain imprinted in the plastic; and all six squares from the three plate-swap cycles.*
+
 Method, signal processing and full validation tables are in the [technical report](https://gist.github.com/Solaris3D/ed3dbfda74905a0e93633bd55b5b5782).
 
 <img src="docs/images/image-a9f6d751.png" width="22" alt="Ko-fi"> If you no longer need to perform manual Z-offset adjustment, you can support DavM on Ko-fi: https://ko-fi.com/davm <img src="docs/images/image-a9f6d751.png" width="22" alt="Ko-fi">
