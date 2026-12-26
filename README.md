@@ -68,7 +68,7 @@ Method, signal processing and full validation tables are in the [technical repor
 
 Works with all Voron Tap setups, **including StealthChanger** toolchanger setups. 
 
-Developed and tuned on the **BIGTREETECH EBB SB2209 CAN V1.0 (RP2040)** and its onboard ADXL345. We can tune it for more toolhead boards; if you are board makers and want your product to be compatible with and tuned for **_Voron Tap Auto-Z_**, we'd love to work with you—see the Compatibility Reports below.
+Developed and tuned on the **[BIGTREETECH EBB SB2209 CAN V1.0 (RP2040)](https://github.com/bigtreetech/EBB/tree/master/EBB%20SB2209%20CAN%20(RP2040))** and its onboard ADXL345. We can tune it for more toolhead boards; if you are board makers and want your product to be compatible with and tuned for **_Voron Tap Auto-Z_**, we'd love to work with you—see the Compatibility Reports below.
 
 ## What You Need
 
@@ -147,7 +147,7 @@ Only if you are chasing the last few microns on *your* specific hotend, an autom
 
 | Board | Onboard Accelerometer | Status |
 | :--- | :--- | :--- |
-| BigTreeTech EBB SB2209 CAN V1.0 (RP2040) | ADXL345 | Tested and tuned — the reference setup |
+| [BigTreeTech EBB SB2209 CAN V1.0 (RP2040)](https://github.com/bigtreetech/EBB/tree/master/EBB%20SB2209%20CAN%20(RP2040)) | ADXL345 | Tested and tuned — the reference setup |
 
 More toolhead boards are on the tuning list — the EBB36, Nitehawk-SB, SB2040 family and the LIS2DW-based boards among them. **Board makers and sponsors: if you would like your board tested and tuned for Voron Tap Auto-Z, get in touch** — open a [Discussion](https://github.com/Solaris3D/voron-tap-auto-z/discussions). Boards supplied for tuning get measured, tuned, and listed here.
 
