@@ -128,7 +128,7 @@ Developed and tuned on the **[BIGTREETECH EBB SB2209 CAN V1.0 (RP2040)](https://
 
    This example reads the target temperature from a macro named `START_PRINT`. If yours is named differently, change that name. `TARGET_TEMP` is what turns on the thermal-expansion compensation — without it, no hotend lift is applied.
 
-   > **Using Klipper's `[z_thermal_adjust]`?** If its temperature source is the extruder — the nozzle-growth recipe in Klipper's Load Cell documentation, or Kalico's `[z_thermal_adjust nozzle]` — do not run both compensations: remove that section, or set `thermal_expansion_coeff: 0.0` here. Nozzle growth would otherwise be corrected twice. A frame-referenced `[z_thermal_adjust]` works alongside Tap Auto-Z. Details: [Calibration Guide](docs/CALIBRATION_GUIDE.md) §3, "Using with Klipper's `[z_thermal_adjust]`".
+   > **Using Klipper's `[z_thermal_adjust]`?** If its temperature source is the extruder — the nozzle-growth recipe in Klipper's Load Cell documentation, or Kalico's `[z_thermal_adjust nozzle]` — do not run both compensations: remove that section, or set `thermal_expansion_coeff: 0.0` here. Nozzle growth would otherwise be corrected twice. A frame-referenced `[z_thermal_adjust]` works alongside Tap Auto-Z — re-latch its reference immediately after `AUTO_TAP_Z`, before the bed mesh, with `SET_Z_THERMAL_ADJUST REF_TEMP={printer.z_thermal_adjust.temperature}`. Details: [Calibration Guide](docs/CALIBRATION_GUIDE.md) §3, "Using with Klipper's `[z_thermal_adjust]`".
 
 8. Before the first print, run a dry run. It measures and prints the result, and does not change the offset:
 
