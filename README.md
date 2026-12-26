@@ -151,16 +151,16 @@ Only if you are chasing the last few microns on *your* specific hotend, an autom
 | :--- | :--- | :--- |
 | [BigTreeTech EBB SB2209 CAN V1.0 (RP2040)](https://github.com/bigtreetech/EBB/tree/master/EBB%20SB2209%20CAN%20(RP2040)) | ADXL345 | Tested and tuned — the reference setup |
 | FYSETC H36 Combo | ADXL345 | Board in hand — tuning to follow |
-| BigTreeTech EBB36 | ADXL345 | On the tuning list |
-| BigTreeTech EBB42 | ADXL345 | On the tuning list |
-| LDO Nitehawk-SB | ADXL345 | On the tuning list |
-| LDO Nitehawk-36 | ADXL345 | On the tuning list |
-| Mellow Fly SB2040 | ADXL345 | On the tuning list |
-| Mellow Fly SHT-36 / SHT-42 | ADXL345 | On the tuning list |
-| FYSETC SB Combo | ADXL345 | On the tuning list |
-| LIS2DW-based toolhead boards | LIS2DW12 | On the tuning list |
+| BigTreeTech EBB36 | ADXL345 | Details on request |
+| BigTreeTech EBB42 | ADXL345 | Details on request |
+| LDO Nitehawk-SB | ADXL345 | Details on request |
+| LDO Nitehawk-36 | ADXL345 | Details on request |
+| Mellow Fly SB2040 | ADXL345 | Details on request |
+| Mellow Fly SHT-36 / SHT-42 | ADXL345 | Details on request |
+| FYSETC SB Combo | ADXL345 | Details on request |
+| Mellow Fly SHT36 V3 / SB2040 V3 | LIS2DW12 | Details on request |
 
-More toolhead boards are on the tuning list. **Board makers and sponsors: if you would like your board tested and tuned for Voron Tap Auto-Z, get in touch** — open a [Discussion](https://github.com/Solaris3D/voron-tap-auto-z/discussions). Boards supplied for tuning get measured, tuned, and listed here.
+Other boards can be added as they are tuned. **Board makers and sponsors: if you would like your board tested and tuned for Voron Tap Auto-Z, get in touch** — open a [Discussion](https://github.com/Solaris3D/voron-tap-auto-z/discussions). Boards supplied for tuning get measured, tuned, and listed here.
 
 ## If Something Looks Wrong
 
