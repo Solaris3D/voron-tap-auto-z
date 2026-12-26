@@ -158,7 +158,8 @@ Only if you are chasing the last few microns on *your* specific hotend, an autom
 | Mellow Fly SB2040 | ADXL345 | Details on request |
 | Mellow Fly SHT-36 / SHT-42 | ADXL345 | Details on request |
 | FYSETC SB Combo | ADXL345 | Details on request |
-| Mellow Fly SHT36 V3 / SB2040 V3 | LIS2DW12 | Details on request |
+| Mellow Fly SHT36 V3 | LIS2DW12 | Details on request |
+| Mellow Fly SB2040 V3 | LIS2DW12 | Details on request |
 
 Other boards can be added as they are tuned. **Board makers and sponsors: if you would like your board tested and tuned for Voron Tap Auto-Z, get in touch** — open a [Discussion](https://github.com/Solaris3D/voron-tap-auto-z/discussions). Boards supplied for tuning get measured, tuned, and listed here.
 
