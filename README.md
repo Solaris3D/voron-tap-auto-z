@@ -66,7 +66,7 @@ Method, signal processing and full validation tables are in the [technical repor
 
 **Not** for non-contact probes such as Beacon, Cartographer, an inductive probe, Klicky, Euclid, or BLTouch. 
 
-Works with all Voron Tap setups, **including StealthChanger** toolchanger setups. 
+Works with all Voron Tap setups, **including [StealthChanger](https://github.com/DraftShift/StealthChanger)** toolchanger setups. 
 
 Developed and tuned on the **[BIGTREETECH EBB SB2209 CAN V1.0 (RP2040)](https://github.com/bigtreetech/EBB/tree/master/EBB%20SB2209%20CAN%20(RP2040))** and its onboard ADXL345. We can tune it for more toolhead boards; if you are board makers and want your product to be compatible with and tuned for **_Voron Tap Auto-Z_**, we'd love to work with you—see the Compatibility Reports below.
 
