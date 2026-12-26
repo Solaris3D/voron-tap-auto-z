@@ -1,4 +1,4 @@
-# voron-tap-auto-z: Zero-wiring automatic Z-offset calibration for Voron Tap
+# voron-tap-auto-z: Automatic Z-offset calibration for Voron Tap
 # using the toolhead's onboard accelerometer (ADXL345 / LIS2DW / MPU9250).
 #
 # Copyright (C) 2026 DavM
@@ -6,6 +6,7 @@
 #
 # Symlinked to: ~/klipper/klippy/extras/tap_auto_z.py
 
+import logging
 import math
 
 
@@ -159,6 +160,28 @@ class TapAutoZ:
             self.cmd_TAP_AUTO_Z_CALIBRATE,
             desc="Calibrate Voron Tap Z-offset via onboard accelerometer"
         )
+        self.printer.register_event_handler(
+            'klippy:ready', self._check_native_thermal_adjust
+        )
+
+    def _check_native_thermal_adjust(self):
+        # Passive combined-use warning (paper Section 6.3): tap_auto_z does
+        # not read, modify, or coordinate with [z_thermal_adjust]; it only
+        # notes its presence once at startup. An extruder-keyed instance
+        # (the docs/Load_Cell.md nozzle-growth recipe) compensates the same
+        # post-probe nozzle ramp as thermal_expansion_coeff, so running
+        # both double-compensates.
+        if self.printer.lookup_object('z_thermal_adjust', None) is None:
+            return
+        msg = (
+            "tap_auto_z: [z_thermal_adjust] is configured; tap_auto_z does "
+            "not read or modify it. If it is extruder-keyed (the "
+            "docs/Load_Cell.md nozzle-growth recipe), set "
+            "thermal_expansion_coeff: 0.0 in [tap_auto_z] to avoid double "
+            "compensation (paper Section 6.3)."
+        )
+        logging.warning(msg)
+        self.gcode.respond_info("WARNING: " + msg)
 
     def _reset_last_status(self):
         self.last_raw_travel = None
