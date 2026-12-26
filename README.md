@@ -152,6 +152,13 @@ Only if you are chasing the last few microns on *your* specific hotend, an autom
 | [BigTreeTech EBB SB2209 CAN V1.0 (RP2040)](https://github.com/bigtreetech/EBB/tree/master/EBB%20SB2209%20CAN%20(RP2040)) | ADXL345 | Tested and tuned — the reference setup |
 | FYSETC H36 Combo | ADXL345 | Board in hand — tuning to follow |
 | BigTreeTech EBB36 | ADXL345 | On the tuning list |
+| BigTreeTech EBB42 | ADXL345 | On the tuning list |
+| LDO Nitehawk-SB | ADXL345 | On the tuning list |
+| LDO Nitehawk-36 | ADXL345 | On the tuning list |
+| Mellow Fly SB2040 | ADXL345 | On the tuning list |
+| Mellow Fly SHT-36 / SHT-42 | ADXL345 | On the tuning list |
+| FYSETC SB Combo | ADXL345 | On the tuning list |
+| LIS2DW-based toolhead boards | LIS2DW12 | On the tuning list |
 | LDO Nitehawk-SB | ADXL345 | On the tuning list |
 | Mellow Fly SB2040 | ADXL345 | On the tuning list |
 | LIS2DW-based toolhead boards | LIS2DW12 | On the tuning list |
