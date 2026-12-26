@@ -4,7 +4,7 @@
 
 **_Voron Tap Auto-Z_** automatically performs the Z-offset at the start of each print and applies temperature correction based on the required nozzle temperature. It's very much like a retail printer in that it sets the first layer for you. 
 
-It works in conjunction with the accelerometer on the toolhead. No extra probe, no extra wiring, no extra sensor, no nozzle switch. Set it up and forget it. Insert a single Auto Z-Offset calibration command at the start of each print, and it works every time.
+It works in conjunction with the accelerometer on the toolhead. No extra probe, no extra sensor, no nozzle switch. Set it up and forget it. Insert a single Auto Z-Offset calibration command at the start of each print.
 
 [![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](LICENSE)
 [![Klipper](https://img.shields.io/badge/Klipper-Tested%20on%200.14%2B-brightgreen.svg)](https://www.klipper3d.org/)
@@ -23,7 +23,7 @@ It works in conjunction with the accelerometer on the toolhead. No extra probe, 
 
 Two different quality-of-life improvements:
 
-- **Auto Z-offset calibration:** Handles different build plates, nozzle changes or replacements, toolhead reassembly/installations, Opti tap thermal drift.
+- **Auto Z-offset calibration:** Handles different build plates, nozzle changes or replacements, toolhead reassembly/installations, OptoTap thermal drift.
   
 - **Auto Temperature Compensation:** The nozzle expands between probe temperature and print temperature. That expansion is calculated from `thermal_expansion_coeff` and applied specifically for every print. The shipped config carries `0.000279 mm/°C`, measured on a Dragon-style hotend. You may, but it is absolutely unnecessary, to run the built-in `CALIBRATE_TAP_THERMAL` macro to obtain the precise thermal expansion coefficient for your specific nozzle.
 
@@ -60,7 +60,7 @@ Method, signal processing and full validation tables are in the [technical repor
 
 ## Who is this for?
 
-**If** you already run Voron Tap, or another nozzle-contact probe such as Voron Boop, and the accelerometer is rigidly mounted on the toolhead.
+**If** you already run Voron Tap, or another nozzle-contact probe such as [Voron Boop](https://github.com/PrintersForAnts/Boop), and the accelerometer is rigidly mounted on the toolhead.
 
 **Not** for non-contact probes such as Beacon, Cartographer, an inductive probe, Klicky, Euclid, or BLTouch. 
 
