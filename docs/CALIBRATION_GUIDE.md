@@ -55,7 +55,7 @@ Nozzle-to-heatbreak expansion varies by hotend geometry (e.g., Bambu-style, Rapi
 
 **To run it:**
 
-1. Filament **unloaded**, nozzle wiped clean, **bare spring steel** fitted — the 300 °C step will damage PEI.
+1. Filament **unloaded**, nozzle wiped clean, **bare spring steel or glass plate** fitted — the 300 °C step will damage PEI.
 2. Toolhead thermally settled: heat-soak bed and chamber (e.g., `110 °C` bed, `55 °C` chamber for 15–20 min), or hold the nozzle at 150 °C for 20–30 minutes. A toolhead that is still warming up ruins the run — see "Reading the result".
 3. Home (`G28`), then run `CALIBRATE_TAP_THERMAL` and read the safety checklist, then `CALIBRATE_TAP_THERMAL CONFIRM=1`. The macro always cools the hotend down and parks afterwards.
 
