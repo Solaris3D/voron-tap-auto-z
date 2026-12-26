@@ -49,34 +49,15 @@ G1 X150 Y150 Z0.09 F1500
 
 ## 3. Measuring Your Hotend's `thermal_expansion_coeff`
 
-> **Automated option:** the included `CALIBRATE_TAP_THERMAL` macro (with the `tap_thermal_ladder.py` Klipper extra) runs this whole ladder for you — same bracketed sequence, same drift correction, OLS fit included — and prints the fitted `thermal_expansion_coeff` line ready to paste. Run `CALIBRATE_TAP_THERMAL` for the safety checklist first, then `CALIBRATE_TAP_THERMAL CONFIRM=1`. **Bare spring steel only** — the 300 °C step will damage PEI. This is optional: the shipped default coefficient is good enough for most users.
+Nozzle-to-heatbreak expansion varies by hotend geometry (e.g., Bambu-style, Rapido, Dragon, Revo), so the shipped default — measured on the reference setup — may not be exact for yours. The included `CALIBRATE_TAP_THERMAL` macro (with the `tap_thermal_ladder.py` Klipper extra) measures your exact coefficient in ~15 minutes. This is optional: the shipped default is good enough for most users.
 
+**What it does:** a bracketed `150 °C → 200 °C → 250 °C → 300 °C → 150 °C` ladder at bed centre, probing with Voron Tap's own optical switch, dwelling 2 minutes at each step. It corrects linear frame drift between the opening and closing `150 °C` anchors — $\Delta z_{\mathrm{expand}}(T) = z_{\mathrm{med}}(T) - \left[z_{150,\mathrm{start}} + f_T \cdot (z_{150,\mathrm{end}} - z_{150,\mathrm{start}})\right]$, where $f_T$ is the elapsed-time fraction of each measurement — then fits the slope $\alpha = \Delta z_{\mathrm{expand}} / (T - 150)$ in **mm/°C** by least squares, checks the result (next subsection), and prints the `thermal_expansion_coeff` line ready to paste.
 
-Nozzle-to-heatbreak expansion varies by hotend geometry (e.g., Bambu-style, Rapido, Dragon, Revo). You can measure your exact coefficient in ~10 minutes using **only Voron Tap** (`PROBE_ACCURACY`):
+**To run it:**
 
-1. **Heat-soak your bed and chamber** (e.g., `110 °C` bed, `55 °C` chamber for 15–20 min) so frame drift is minimal, with filament **unloaded** and the nozzle wiped clean.
-2. Run a bracketed `150 °C → 200 °C → 250 °C → 300 °C → 150 °C` sequence at bed center (`150, 150`), dwelling **2 minutes** at each temperature before probing:
-   ```gcode
-   M109 S150
-   G4 P120000
-   PROBE_ACCURACY SAMPLES=5
-   M109 S200
-   G4 P120000
-   PROBE_ACCURACY SAMPLES=5
-   M109 S250
-   G4 P120000
-   PROBE_ACCURACY SAMPLES=5
-   M109 S300
-   G4 P120000
-   PROBE_ACCURACY SAMPLES=5
-   M109 S150
-   G4 P120000
-   PROBE_ACCURACY SAMPLES=5
-   ```
-3. **Subtract linear frame drift** using the opening and closing `150 °C` medians ($z_{150,\mathrm{start}}$ and $z_{150,\mathrm{end}}$):
-   $$\Delta z_{\mathrm{expand}}(T) = z_{\mathrm{med}}(T) - \left[z_{150,\mathrm{start}} + f_T \cdot (z_{150,\mathrm{end}} - z_{150,\mathrm{start}})\right]$$
-   where $f_T$ is the elapsed-time fraction of each measurement between the two `150 °C` anchors.
-4. Fit the slope $\alpha = \Delta z_{\mathrm{expand}} / (T - 150)$ in **mm/°C**. Worked example from a real ladder run (25 Dec 2026, Red Lizard K1 (Dragon-style) hotend): medians 0.036000 / 0.051000 / 0.066000 / 0.081000 mm at 150 / 200 / 250 / 300 °C, return 0.041000 mm at 150 °C; drift-corrected expansion 0.0 / 13.9 / 27.9 / 41.8 µm over the 150 °C span gives **`0.000279 mm/°C`**. Enter your fitted value as `thermal_expansion_coeff` in `tap_auto_z.cfg`.
+1. Filament **unloaded**, nozzle wiped clean, **bare spring steel** fitted — the 300 °C step will damage PEI.
+2. Toolhead thermally settled: heat-soak bed and chamber (e.g., `110 °C` bed, `55 °C` chamber for 15–20 min), or hold the nozzle at 150 °C for 20–30 minutes. A toolhead that is still warming up ruins the run — see "Reading the result".
+3. Home (`G28`), then run `CALIBRATE_TAP_THERMAL` and read the safety checklist, then `CALIBRATE_TAP_THERMAL CONFIRM=1`. The macro always cools the hotend down and parks afterwards.
 
 > **Tip:** If you prefer zero temperature modeling, simply set `thermal_expansion_coeff: 0.0` (the default in `tap_auto_z.py`).
 
