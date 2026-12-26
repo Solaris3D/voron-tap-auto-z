@@ -74,10 +74,10 @@ Developed and tuned on the **[BIGTREETECH EBB SB2209 CAN V1.0 (RP2040)](https://
 
 - [Klipper](https://github.com/Klipper3d/klipper) 0.14 or later (0.12/0.13 compatibility shims included)
 - Voron Tap, set up as `[probe]`
-- A permanent accelerometer on the moving Tap toolhead, not on the frame*
-- `[bed_mesh]` with `zero_reference_position` at the same spot where the calibration runs, usually the bed centre
+- A permanent accelerometer on the moving Tap toolhead, not on the frame
 
-*_**Please note:** Voron Tap Auto-Z is currently tuned only for the BTT EBB SB2209 (RP2040) and its onboard ADXL345. Performance on other boards and accelerometer chips may be unsatisfactory._
+  **Please note:** Voron Tap Auto-Z is tuned only for the BTT EBB SB2209 (RP2040) and its onboard ADXL345. Performance on other boards and accelerometer chips may be unsatisfactory.
+- `[bed_mesh]` with `zero_reference_position` at the same spot where the calibration runs, usually the bed centre
 
 ## Install
 
@@ -150,8 +150,12 @@ Only if you are chasing the last few microns on *your* specific hotend, an autom
 | Board | Onboard Accelerometer | Status |
 | :--- | :--- | :--- |
 | [BigTreeTech EBB SB2209 CAN V1.0 (RP2040)](https://github.com/bigtreetech/EBB/tree/master/EBB%20SB2209%20CAN%20(RP2040)) | ADXL345 | Tested and tuned — the reference setup |
+| BigTreeTech EBB36 | ADXL345 | On the tuning list |
+| LDO Nitehawk-SB | ADXL345 | On the tuning list |
+| Mellow Fly SB2040 | ADXL345 | On the tuning list |
+| LIS2DW-based toolhead boards | LIS2DW12 | On the tuning list |
 
-More toolhead boards are on the tuning list — the EBB36, Nitehawk-SB, SB2040 family and the LIS2DW-based boards among them. **Board makers and sponsors: if you would like your board tested and tuned for Voron Tap Auto-Z, get in touch** — open a [Discussion](https://github.com/Solaris3D/voron-tap-auto-z/discussions). Boards supplied for tuning get measured, tuned, and listed here.
+More toolhead boards are on the tuning list. **Board makers and sponsors: if you would like your board tested and tuned for Voron Tap Auto-Z, get in touch** — open a [Discussion](https://github.com/Solaris3D/voron-tap-auto-z/discussions). Boards supplied for tuning get measured, tuned, and listed here.
 
 ## If Something Looks Wrong
 
