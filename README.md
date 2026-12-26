@@ -159,9 +159,6 @@ Only if you are chasing the last few microns on *your* specific hotend, an autom
 | Mellow Fly SHT-36 / SHT-42 | ADXL345 | On the tuning list |
 | FYSETC SB Combo | ADXL345 | On the tuning list |
 | LIS2DW-based toolhead boards | LIS2DW12 | On the tuning list |
-| LDO Nitehawk-SB | ADXL345 | On the tuning list |
-| Mellow Fly SB2040 | ADXL345 | On the tuning list |
-| LIS2DW-based toolhead boards | LIS2DW12 | On the tuning list |
 
 More toolhead boards are on the tuning list. **Board makers and sponsors: if you would like your board tested and tuned for Voron Tap Auto-Z, get in touch** — open a [Discussion](https://github.com/Solaris3D/voron-tap-auto-z/discussions). Boards supplied for tuning get measured, tuned, and listed here.
 
