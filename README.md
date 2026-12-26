@@ -40,11 +40,9 @@ A bad measurement will not drive the nozzle into the plate; it will be rejected.
 
 ## A First — and Why This One Works
 
-Accelerometers have been tried for Z probing before. The best-known attempt, [adxl345-probe](https://github.com/jniebuhr/adxl345-probe), uses the ADXL345's hardware tap-detection as a nozzle probe. The author still labels it beta; it requires the sensor's interrupt pins to be wired to a board, and a [2025 field report](https://klipper.discourse.group/t/find-z-contact-with-accelerometer/25173) on the Klipper forum describes false triggers when the mechanics do not run smoothly. 
+**_Voron Tap Auto-Z_** is the first released Klipper module to use a toolhead accelerometer for automatic Z-offset calibration on Voron Tap. It does not try to probe or level the bed with the accelerometer. Instead, it treats the accelerometer as a measuring instrument alongside Tap's optical sensor: it reads the full impact signature, anchors each pass to Klipper's live trigger position, supports optional hotend thermal-growth compensation, and applies the correction automatically at the start of every print, behind safety gates that refuse a bad measurement instead of using it.
 
-The idea itself goes back to a [2022 proof-of-concept discussion](https://klipper.discourse.group/t/proof-of-concept-using-accelerometer-as-probe/4854), where the low signal-to-noise ratio of a contact spike was already flagged as the obstacle. That is the structural problem with the trigger approach: a threshold crossing is exposed to everything the machine vibrates with, and even a perfect trigger gives you an event, not a measurement — no travel value to compensate with, so plate changes, temperature and drift stay invisible.
-
-**_Voron Tap Auto-Z_** is the first workable, released solution. It treats the accelerometer as a measuring instrument to complement the optics sensor of the tap solution: it reads the full impact signature, anchors the result to Klipper's live trigger position on every pass, compensates for the hotend's thermal growth, and applies the correction automatically at the start of every print — behind safety gates that refuse a bad measurement instead of using it.
+For Voron Tap builds that already have a permanently mounted toolhead accelerometer, it does this with no extra hardware, wiring, switches, or probes.
 
 ## What Testing Has Shown
 
