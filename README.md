@@ -60,7 +60,7 @@ Measured results, from the plate-swap test and the thermal ladder:
 
 *The same squares from the back: bare steel leaves a smooth, glossy finish, while textured PEI leaves its grain imprinted in the plastic.*
 
-Method, signal processing and full validation tables are in the [technical report](https://gist.github.com/Solaris3D/ed3dbfda74905a0e93633bd55b5b5782).
+Method, signal processing and full validation tables are in the [technical report](https://gist.github.com/Solaris3D/fcb72f2ca3d764cc8709303ae3ce20bd).
 
 <img src="docs/images/image-a9f6d751.png" width="22" alt="Ko-fi"> If you no longer need to perform manual Z-offset adjustment, you can support DavM on Ko-fi: https://ko-fi.com/davm <img src="docs/images/image-a9f6d751.png" width="22" alt="Ko-fi">
 
@@ -181,9 +181,9 @@ More checks are in [docs/CALIBRATION_GUIDE.md](docs/CALIBRATION_GUIDE.md).
 
 The method, the signal processing, the timing, and the validation tables are in the technical report:
 
-[Voron Tap Auto-Z Technical Report](https://gist.github.com/Solaris3D/ed3dbfda74905a0e93633bd55b5b5782)
+[Voron Tap Auto-Z Technical Report](https://gist.github.com/Solaris3D/fcb72f2ca3d764cc8709303ae3ce20bd)
 
-The full config reference, G-code command reference and the extended FAQ are all in the appendix of the report.
+The full config reference and G-code command reference are in the appendix of the report.
 
 The config options are also in [`config/tap_auto_z.cfg`](config/tap_auto_z.cfg), (commented out). The three values to check in step 4 of Install are the ones listed there.
 
@@ -201,6 +201,48 @@ cd ~/voron-tap-auto-z
 ```
 
 <img src="docs/images/image-a9f6d751.png" width="22" alt="Ko-fi"> If this project has been useful on your printer, you can support DavM on Ko-fi: https://ko-fi.com/davm <img src="docs/images/image-a9f6d751.png" width="22" alt="Ko-fi">
+
+## FAQ
+
+### Should `[probe] z_offset` in `printer.cfg` be zeroed?
+
+**No – keep your normal, broadly accurate negative `[probe] z_offset` (normally somewhere in the region of −0.50 to −0.70 mm).** Zeroing it presents three problems:
+
+1. Under `FAIL_ON_ERROR=0` a rejected calibration just falls back to the saved offset (0.0 mm) which would drive the nozzle some 0.5 to 0.6 mm into the plate.
+2. The required live delta would be the full tap travel (from −0.50 to −0.70 mm), so the `max_deviation` (0.25 mm) guard would be triggered on every print.
+3. A close baseline maintains safe clearance during `G28 Z`, `QUAD_GANTRY_LEVEL` and `BED_MESH_CALIBRATE`.
+
+Best practice is to run a dry run and paper check on the primary plate, then seed a close baseline once via `TAP_AUTO_Z_CALIBRATE APPLY=1 SAVE=1 FORCE=1` and `SAVE_CONFIG`, using `APPLY=1` alone in `PRINT_START` thereafter.
+
+### How does ADXL/MCU clock lag affect deployment across other sensors or multi-MCU topologies?
+
+Phase 0 could not resolve hardware clock lag on the tested same-MCU `EBB SB2209 CAN V1.0 (RP2040)`: $t_{\mathrm{lag}} = +0.089 \pm 0.575\,\mathrm{ms}$ SE. That is consistent with zero within uncertainty, yet unresolved. Table A2 summarises expected timing behaviour across other sensor topologies (all non-ADXL345 rows are unverified estimates). To test any sensor in 30 seconds, run `SPEED=6` and `SPEED=8` back-to-back at stable temperature: if both match within ~0.005 mm, effective timing lag is negligible; if `SPEED=8` reads consistently shorter, lock `probe_speed: 8.0` and absorb the constant group delay once via `z_adjust` verified with a feeler check.
+
+**Table A2.** Tested and estimated accelerometer timing-lag characteristics across hardware topologies.
+
+| Setup / Sensor | Sample Rate | Timing / Filter Lag | Impact at 8 mm/s | Recommended Action |
+| :--- | :---: | :--- | :---: | :--- |
+| **Same-MCU ADXL345** *(tested: EBB SB2209 CAN V1.0 RP2040)* | 3200 Hz | Fit +0.089 ± 0.575 ms (SE; unresolved) | < 5 µm within fit uncertainty | Tested on reference printer (`z_adjust: 0.0`). |
+| **Cross-MCU ADXL345** *(Tap on mainboard, ADXL on toolhead — untested)* | 3200 Hz | < 0.2–0.5 ms (Klipper `clocksync` estimate) | ~2–4 µm | Expected negligible; verify with `SPEED=6` vs. `8` sweep. |
+| **LIS2DW12** *(e.g., EBB2209 USB — untested estimate)* | 1600 Hz | ~0.6–1.3 ms (1–2 sample internal ODR filter) | ~5–10 µm | Run 30 s speed sweep; trim `z_adjust` if required. |
+| **MPU9250 / MPU6050** *(I2C toolhead boards — untested estimate)* | 1000–4000 Hz | ~1–4 ms (depends on on-chip DLPF config) | ~8–32 µm | Lock `probe_speed: 8.0`; absorb fixed lag in `z_adjust`. |
+| **Host Linux SPI (`rpi` MCU)** *(untested)* | 3200 Hz | OS scheduling jitter | Low–moderate | Monitor `spread`; prefer toolhead MCU SPI if spread > 0.015 mm. |
+
+### Where must the accelerometer be mounted, and which probes and kinematics are supported?
+
+The accelerometer must be rigidly mounted to the *moving* Tap carriage/toolhead (for example, an EBB SB2209, EBB36, Nitehawk-SB, or Fly SB2040 board); a sensor on the fixed X-carriage behind the Tap rail or on the printer frame cannot detect the nozzle impact deceleration pulse. Supported probes include printed Voron Tap, CNC Tap variants (ChaoticLab, Vitalii, FYSETC), Voron Boop, and any nozzle-contact probe whose switch triggers after 0.15–1.50 mm of carriage lift. Non-contact or offset probes (Beacon, Cartographer, inductive probes, Klicky, Euclid, BLTouch) are unsupported because they trigger before nozzle contact. Both Voron 2.4 (flying gantry) and Voron Trident (three-leadscrew bed) kinematics are architecturally compatible (only Voron 2.4 has been hardware-tested).
+
+### Will probing at 8 mm/s cause wear, and what happens if the nozzle has filament ooze?
+
+Voron Tap's contact force is governed by magnetic preload rather than stepper motor torque (stock Voron Tap specifies a probing force of approximately 500–800 g; the reference StealthChanger shuttle's breakaway force is unmeasured, though it should be around the same figure given the similar magnetic setup — its pins and bushings are preloaded with 6×3 mm N52 magnets), so once that preload is overcome the toolhead lifts smoothly on its pins and bushings; 8 mm/s produced no visible dimpling on textured-PEI or bare-steel build plates at 150 °C (6.0 mm/s remains available for softer surfaces or brass nozzles, though marginal on hot PEI at 9.5σ). Soft filament debris at 150 °C cushions impact (lowering SNR) and compresses inconsistently (increasing spread). Always retract 1–2 mm at print end and wipe the nozzle before `AUTO_TAP_Z`; `min_snr` and `samples_tolerance` (0.025 mm) then reject contaminated passes.
+
+### How does `AUTO_TAP_Z` interact with `BED_MESH_CALIBRATE`, `SAVE=1`, cycle time, and CAN bus load?
+
+Run `AUTO_TAP_Z` after `QUAD_GANTRY_LEVEL` (or `Z_TILT_ADJUST`) and `G28 Z`, either immediately before `BED_MESH_CALIBRATE` or after meshing strictly at `[bed_mesh] zero_reference_position` (where native Klipper `BED_MESH_CALIBRATE ADAPTIVE=1` guarantees `mesh_z = 0.000 mm`; legacy KAMP macros that relocate the zero reference off-centre should run `AUTO_TAP_Z` before meshing). Always use `APPLY=1` (never `SAVE=1`) inside `PRINT_START`, since mechanical Tap travel varies dynamically with plate and chamber temperature and `SAVE_CONFIG` restarts Klipper. The print-start cost is one warmup tap plus five 8 mm/s passes with 5 mm retract. Accelerometer bursts run for < 1.2 s per pass during isolated slow Z-only moves, and the pure-Python EMA smoother finishes in < 20 ms on the host, operating cleanly on standard 1 Mbps CAN setups.
+
+### Why do centre ripples appear on smooth or bare steel build plates when the perimeter thickness is correct?
+
+Before you even touch `z_adjust`, check the slicer's `First layer flow ratio`. Profiles for deep textured-PEI build plates will often have this set at 1.15-1.20 (+15-20% excess volume, or +0.050 mm on a 0.25 mm layer). The valleys of the textured-PEI build plate take some of that excess, whereas on a flat bare steel build plate the excess polymer is forced upwards into ploughed fish scale waves which can look like you have a too low Z-offset even if your physical Z-zero is spot on. Check at `First layer flow ratio = 1.00` before you go fiddling with `z_adjust`.
 
 ## Third-Party Products
 
