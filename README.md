@@ -1,10 +1,10 @@
 # Voron Tap Auto-Z
 
-**Consistent first layers, no need for manual Z-offset calibration. Say goodbye to the paper test and the feeler gauge.**
+**Consistent first layers, absolutely no need for manual Z-offset calibration. The era of the paper test and the feeler gauge is over.**
 
-**_Voron Tap Auto-Z_** automatically performs the Z-offset at the start of each print and applies temperature correction based on the required nozzle temperature. It works like a retail printer by setting the first layer for you. 
+**_Voron Tap Auto-Z_** automatically does the Z-offset at the start of each print and will also apply a temperature correction based on the nozzle temperature. It's very much like a retail printer in that it does the first layer for you.
 
-It works in conjunction with the accelerometer on the toolhead. No extra probe, no extra sensor, no nozzle switch. Set it up and forget it. Simply insert a single Auto Z-Offset calibration command in the `START_PRINT` macro.
+It works in conjunction with the toolhead accelerometer. No extra probe, no extra sensor, no nozzle switch. Set it up and forget it. Simply insert a single Auto Z-Offset calibration command in the `START_PRINT` macro.
 
 [![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](LICENSE)
 [![Klipper](https://img.shields.io/badge/Klipper-Tested%20on%200.14%2B-brightgreen.svg)](https://www.klipper3d.org/)
@@ -17,7 +17,7 @@ It works in conjunction with the accelerometer on the toolhead. No extra probe, 
 
 ## The Problem It Solves
 
-[Voron Tap](https://github.com/VoronDesign/Voron-Tap) finds the bed by moving the nozzle until the toolhead lifts and the optic switch triggers. The required travel distance for that lift isn't a constant. It varies with plate type, chamber temperature, nozzle temperature, etc., so a saved Z offset is often incorrect for the next print.
+[Voron Tap](https://github.com/VoronDesign/Voron-Tap) finds the bed by travelling the nozzle until the toolhead lifts and the optic switch triggers. The distance the nozzle has to travel to trigger the Opto sensor is not constant. It varies with plate type, chamber temperature, nozzle temperature, etc., so a saved Z offset is often wrong for the next print.
 
 **_Voron Tap Auto-Z_** measures the lift at the start of each print and calibrates the Z-offset based on the specific print settings and the printer's build surface. You no longer need to manually recalibrate the Z-offset when you change plates, and you don't need to maintain a separate offset for each filament.
 
@@ -25,7 +25,7 @@ Two different quality-of-life improvements:
 
 - **Auto Z-offset calibration:** Handles different build plates, nozzle changes or replacements, toolhead reassembly/installations, OptoTap thermal drift.
   
-- **Auto Temperature Compensation:** The nozzle expands between probe temperature and print temperature. That expansion is calculated from `thermal_expansion_coeff` and applied specifically for every print. The shipped config carries `0.000279 mm/°C`, measured on a Dragon-style hotend. You may, but it is absolutely unnecessary, to run the built-in `CALIBRATE_TAP_THERMAL` macro to obtain the precise thermal expansion coefficient for your specific nozzle.
+- **Auto Temperature Compensation:** the nozzle will expand between probe temperature and print temperature. That expansion is calculated from `thermal_expansion_coeff` and is then applied specifically to each print. The default value in the shipped config is `0.000279 mm/°C`, which is the value measured on a Dragon-style hotend. You can (and the `CALIBRATE_TAP_THERMAL` macro is provided to do so), but it is absolutely not necessary unless you are a perfectionist.
 
 **No new hardware requirements.** A printer that's already been running the Voron Tap will already have a working `[probe] z_offset` in its config. That value is used as the fallback and safety line. It's not used at all during a successful calibration and only comes into play if the calibration is rejected. As this is an innovative new solution, we'd certainly recommend a dry run prior to your first print (and a single paper check on your main plate if you want that extra bit of reassurance) - prudent, not essential.
 
