@@ -147,7 +147,7 @@ Developed and tuned on the **[BIGTREETECH EBB SB2209 CAN V1.0 (RP2040)](https://
 
 **You do not need this.** The shipped default (`0.000279 mm/°C`, measured on a Red Lizard K1 (Dragon-style) hotend) is good enough for most users — install, calibrate, and print.
 
-Only if you are chasing the last few microns on *your* specific hotend, an automated ladder is included: `CALIBRATE_TAP_THERMAL` runs a bracketed 150 → 200 → 250 → 300 → 150 °C sequence on bare spring steel, corrects for frame drift, fits the slope, and prints the exact `thermal_expansion_coeff` line to paste into your config. It is safety-gated (`CONFIRM=1` after a checklist) and always cools the hotend down afterwards. Full details: [docs/CALIBRATION_GUIDE.md](docs/CALIBRATION_GUIDE.md) §3.
+Only if you are chasing the last few microns on *your* specific hotend, an automated ladder is included: `CALIBRATE_TAP_THERMAL` runs a bracketed 150 → 200 → 250 → 300 → 150 °C sequence on bare spring steel, corrects for frame drift, fits the slope, and prints the exact `thermal_expansion_coeff` line to paste into your config. It checks its own result first: the paste line is only offered when the run passes the macro's acceptance gates — a bad run prints `RESULT: DO NOT USE` with the failed checks and what to fix (see [docs/CALIBRATION_GUIDE.md](docs/CALIBRATION_GUIDE.md) §3, "Reading the result"). It is safety-gated (`CONFIRM=1` after a checklist) and always cools the hotend down afterwards.
 
 ## Tested and Tuned
 

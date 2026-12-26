@@ -80,6 +80,34 @@ Nozzle-to-heatbreak expansion varies by hotend geometry (e.g., Bambu-style, Rapi
 
 > **Tip:** If you prefer zero temperature modeling, simply set `thermal_expansion_coeff: 0.0` (the default in `tap_auto_z.py`).
 
+### Reading the result — and when to trust it
+
+The ladder's job is to produce ONE number: your hotend's `thermal_expansion_coeff`, in **mm/°C** — how much the nozzle effectively lengthens for each degree the print temperature sits above the probing temperature. At print time the module applies `coeff × (T_print − T_probe)` as extra Z lift, so a wrong coefficient is worse than none: it shifts every first layer by that error, every print.
+
+The macro therefore checks its own run before offering a value. Its result block prints four gates, each with the measured value and the limit:
+
+- **Slope check** — the fitted slope must be positive; expansion lengthens the hotend, it does not shorten it.
+- **R² check** — R² ≥ 0.90; the points must actually fit a line.
+- **Drift check** — the opening-to-closing 150 °C drift must be ≤ 25% of the fitted 150→300 °C lift. Drift larger than that means the run mostly measured the machine warming up, not the hotend expanding.
+- **Monotonicity check** — after drift correction, each hotter step must read at least as high as the one before (5 µm tolerance).
+
+**If all four pass**, the macro prints `RESULT: ACCEPT` and the line to copy into `tap_auto_z.cfg` under `[tap_auto_z]`, exactly as printed:
+
+```
+thermal_expansion_coeff: 0.000279
+```
+
+**If any gate fails**, it prints `RESULT: DO NOT USE` with the fitted number shown as a diagnostic only. Do not paste anything; keep the shipped default (or your previously configured value) and fix the run first. The usual cause is a toolhead that was still warming up: the ladder measures through the Tap optical trigger, so it sees the whole toolhead's thermal state, not just the hotend's. Before re-running:
+
+1. Hold the nozzle at **150 °C for 20–30 minutes** so the toolhead equilibrates at the baseline temperature.
+2. Keep the bed state unchanged for the whole run — fully heat-soaked, or (with `ALLOW_COLD_BED=1`) off throughout.
+3. Nozzle clean, bare spring steel fitted, then re-run.
+
+Worked examples, both real runs on the reference printer:
+
+- **ACCEPT** — medians 0.0360 / 0.0510 / 0.0660 / 0.0810 mm, return 0.0410 mm; drift +5.0 µm against a fitted lift of 41.8 µm (12%); corrected points 0.0 / 13.9 / 27.9 / 41.8 µm. Verdict value: **0.000279 mm/°C** — this is the shipped default.
+- **DO NOT USE** — slope fitted 0.000616, but R² 0.70, drift +110 µm against a fitted lift of 92 µm (119%), corrected points 0.0 / +0.2 / +90.4 / +72.7 µm (the 300 °C point reads *below* the 250 °C point). The toolhead had started stone cold and warmed throughout the run. The fitted number is an artefact; the default stays.
+
 ---
 
 ## 4. Dialing In `z_adjust` vs. Slicer First-Layer Flow
