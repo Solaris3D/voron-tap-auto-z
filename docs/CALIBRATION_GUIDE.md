@@ -49,7 +49,7 @@ G1 X150 Y150 Z0.09 F1500
 
 ## 3. Measuring Your Hotend's `thermal_expansion_coeff`
 
-Nozzle-to-heatbreak expansion varies by hotend geometry (e.g., Bambu-style, Rapido, Dragon, Revo), so the shipped default — measured on the reference setup — may not be exact for yours. The included `CALIBRATE_TAP_THERMAL` macro (with the `tap_thermal_ladder.py` Klipper extra) measures your exact coefficient in ~15 minutes. This is optional: the shipped default is good enough for most users.
+Nozzle-to-heatbreak expansion varies by hotend geometry (e.g., Bambu-style, Rapido, Dragon, Revo), so the shipped default — measured on the reference setup — may not be exact for yours. The included `CALIBRATE_TAP_THERMAL` macro (with the `tap_thermal_ladder.py` Klipper extra) measures your exact coefficient in ~30 minutes. This is optional: the shipped default is good enough for most users.
 
 **What it does:** a bracketed `150 °C → 200 °C → 250 °C → 300 °C → 150 °C` ladder at bed centre, probing with Voron Tap's own optical switch, dwelling 5 minutes at each step. It corrects linear frame drift between the opening and closing `150 °C` anchors — $\Delta z_{\mathrm{expand}}(T) = z_{\mathrm{med}}(T) - \left[z_{150,\mathrm{start}} + f_T \cdot (z_{150,\mathrm{end}} - z_{150,\mathrm{start}})\right]$, where $f_T$ is the elapsed-time fraction of each measurement — then fits the slope $\alpha = \Delta z_{\mathrm{expand}} / (T - 150)$ in **mm/°C** by least squares, checks the result (next subsection), and prints the `thermal_expansion_coeff` line ready to paste.
 
@@ -59,7 +59,7 @@ Nozzle-to-heatbreak expansion varies by hotend geometry (e.g., Bambu-style, Rapi
 2. Toolhead thermally settled: heat-soak bed and chamber (e.g., `110 °C` bed, `55 °C` chamber for 15–20 min), or hold the nozzle at 150 °C for 20–30 minutes. A toolhead that is still warming up ruins the run — see "Reading the result".
 3. Home (`G28`), then run `CALIBRATE_TAP_THERMAL` and read the safety checklist, then `CALIBRATE_TAP_THERMAL CONFIRM=1`. The macro always cools the hotend down and parks afterwards.
 
-> **Tip:** If you prefer zero temperature modeling, simply set `thermal_expansion_coeff: 0.0` (the default in `tap_auto_z.py`).
+> **Tip:** If you prefer zero temperature modeling, set `thermal_expansion_coeff: 0.0` in the `[tap_auto_z]` section of your config. The shipped config sets `0.000279`; `0.0` is only the module's fallback when the line is omitted entirely.
 
 ### Reading the result — and when to trust it
 
