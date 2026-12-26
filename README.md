@@ -74,10 +74,10 @@ Developed and tuned on the **[BIGTREETECH EBB SB2209 CAN V1.0 (RP2040)](https://
 
 - [Klipper](https://github.com/Klipper3d/klipper) 0.14 or later (0.12/0.13 compatibility shims included)
 - Voron Tap, set up as `[probe]`
-- A permanent accelerometer on the moving Tap toolhead, not on the frame
-
-  **Please note:** Voron Tap Auto-Z is tuned only for the BTT EBB SB2209 (RP2040) and its onboard ADXL345. Performance on other boards and accelerometer chips may be unsatisfactory.
+- A permanent accelerometer on the moving Tap toolhead, not on the frame*
 - `[bed_mesh]` with `zero_reference_position` at the same spot where the calibration runs, usually the bed centre
+
+*_**Please note:** Voron Tap Auto-Z is currently tuned only for the BTT EBB SB2209 (RP2040) and its onboard ADXL345. Performance on other boards and accelerometer chips may be unsatisfactory._
 
 ## Install
 
