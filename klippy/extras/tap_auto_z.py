@@ -142,6 +142,9 @@ class TapAutoZ:
         self.probe_temp_tolerance = config.getfloat(
             'probe_temp_tolerance', 10.0, above=0.0
         )
+        # Heat-soak at probe_temp before probing (seconds; 0 disables).
+        # 300 s is the minimum; 600 s is recommended.
+        self.soak_time = config.getfloat('soak_time', 300.0, minval=0.0)
         self.thermal_expansion_coeff = config.getfloat(
             'thermal_expansion_coeff', 0.0, minval=0.0
         )
@@ -444,12 +447,62 @@ class TapAutoZ:
                 endstop = inner
         return mcu_probe, endstop
 
+    def _heat_soak(self, gcmd, soak_secs):
+        # Hold the nozzle at probe_temp for soak_secs of in-band time so
+        # probing starts from the equilibrated thermal state the ladder
+        # calibrations assume (their steps dwell 300 s each). Only time
+        # within probe_temp_tolerance of probe_temp counts. A per-minute
+        # countdown is reported; SOAK=0 skips the soak entirely.
+        if soak_secs <= 0.0:
+            return
+        reactor = self.printer.get_reactor()
+        pheaters = self.printer.lookup_object('heaters')
+        heater = pheaters.lookup_heater('extruder')
+        heater.set_temp(self.probe_temp)
+        gcmd.respond_info(
+            "TAP_AUTO_Z: heat-soak: holding nozzle at %.0fC for %ds "
+            "before probing (600s recommended, 300s minimum; SOAK=0 skips)"
+            % (self.probe_temp, soak_secs))
+        # Wall-clock guard: waiting for the band plus the soak itself,
+        # with generous margin, then give up loudly rather than hang.
+        deadline = reactor.monotonic() + soak_secs + 900.0
+        soaked = 0.0
+        next_announce = soak_secs - 60.0
+        was_in_band = False
+        while soaked < soak_secs:
+            curtime = reactor.monotonic()
+            if curtime > deadline:
+                raise gcmd.error(
+                    "TAP_AUTO_Z: heat-soak aborted: nozzle did not stay "
+                    "within +/-%.0fC of probe_temp %.0fC"
+                    % (self.probe_temp_tolerance, self.probe_temp))
+            res = heater.get_temp(curtime)
+            temp = res[0] if isinstance(res, tuple) else res
+            in_band = (abs(temp - self.probe_temp)
+                       <= self.probe_temp_tolerance)
+            if in_band:
+                if not was_in_band:
+                    gcmd.respond_info(
+                        "TAP_AUTO_Z: heat-soak: nozzle at probe_temp; "
+                        "soak running")
+                remaining = soak_secs - soaked
+                if 0.0 < next_announce and remaining <= next_announce + 1.0:
+                    gcmd.respond_info(
+                        "TAP_AUTO_Z: heat-soak: %d min remaining"
+                        % int(next_announce / 60.0 + 0.5))
+                    next_announce -= 60.0
+                soaked += 1.0
+            reactor.pause(curtime + 1.0)
+            was_in_band = in_band
+        gcmd.respond_info("TAP_AUTO_Z: heat-soak complete; probing")
+
     def cmd_TAP_AUTO_Z_CALIBRATE(self, gcmd):
         probe_speed = gcmd.get_float('SPEED', self.probe_speed, above=2.0)
         n_samples = gcmd.get_int('SAMPLES', self.samples, minval=1)
         warmup_taps = gcmd.get_int('WARMUP', self.warmup_taps, minval=0)
         z_adjust = gcmd.get_float('Z_ADJUST', self.z_adjust)
         target_temp = gcmd.get_float('TARGET_TEMP', None, minval=0.0)
+        soak_secs = gcmd.get_float('SOAK', self.soak_time, minval=0.0)
         apply_offset = gcmd.get_int('APPLY', 0) != 0
         save_offset = gcmd.get_int('SAVE', 0) != 0
         force = gcmd.get_int('FORCE', 0) != 0
@@ -468,6 +521,8 @@ class TapAutoZ:
            'y' not in kin_status['homed_axes'] or \
            'z' not in kin_status['homed_axes']:
             raise gcmd.error("Must home XYZ before TAP_AUTO_Z_CALIBRATE")
+
+        self._heat_soak(gcmd, soak_secs)
 
         # Warn if gantry leveling has not been applied or an active bed mesh
         # contributes a non-zero offset at the current XY calibration coordinate.

@@ -128,6 +128,8 @@ Developed and tuned on the **[BIGTREETECH EBB SB2209 CAN V1.0 (RP2040)](https://
 
    This example reads the target temperature from a macro named `START_PRINT`. If yours is named differently, change that name. `TARGET_TEMP` is what turns on the thermal-expansion compensation — without it, no hotend lift is applied.
 
+   The macro first heat-soaks the nozzle at the probing temperature (150 °C by default), so probing starts from a settled thermal state: 300 s by default, 600 s recommended, 300 s the minimum. Set `soak_time` in the config or pass `SOAK=600` to change it; `SOAK=0` skips the soak.
+
    > **Using Klipper's `[z_thermal_adjust]`?** If its temperature source is the extruder — the nozzle-growth recipe in Klipper's Load Cell documentation, or Kalico's `[z_thermal_adjust nozzle]` — do not run both compensations: remove that section, or set `thermal_expansion_coeff: 0.0` here. Nozzle growth would otherwise be corrected twice. A frame-referenced `[z_thermal_adjust]` works alongside Tap Auto-Z — re-latch its reference immediately after `AUTO_TAP_Z`, before the bed mesh, with `SET_Z_THERMAL_ADJUST REF_TEMP={printer.z_thermal_adjust.temperature}`. Details: [Calibration Guide](docs/CALIBRATION_GUIDE.md) §3, "Using with Klipper's `[z_thermal_adjust]`".
 
 8. Before the first print, run a dry run. It measures and prints the result, and does not change the offset:
@@ -238,7 +240,7 @@ Voron Tap's contact force is governed by magnetic preload rather than stepper mo
 
 ### How does `AUTO_TAP_Z` interact with `BED_MESH_CALIBRATE`, `SAVE=1`, cycle time, and CAN bus load?
 
-Run `AUTO_TAP_Z` after `QUAD_GANTRY_LEVEL` (or `Z_TILT_ADJUST`) and `G28 Z`, either immediately before `BED_MESH_CALIBRATE` or after meshing strictly at `[bed_mesh] zero_reference_position` (where native Klipper `BED_MESH_CALIBRATE ADAPTIVE=1` guarantees `mesh_z = 0.000 mm`; legacy KAMP macros that relocate the zero reference off-centre should run `AUTO_TAP_Z` before meshing). Always use `APPLY=1` (never `SAVE=1`) inside `PRINT_START`, since mechanical Tap travel varies dynamically with plate and chamber temperature and `SAVE_CONFIG` restarts Klipper. The print-start cost is one warmup tap plus five 8 mm/s passes with 5 mm retract. Accelerometer bursts run for < 1.2 s per pass during isolated slow Z-only moves, and the pure-Python EMA smoother finishes in < 20 ms on the host, operating cleanly on standard 1 Mbps CAN setups.
+Run `AUTO_TAP_Z` after `QUAD_GANTRY_LEVEL` (or `Z_TILT_ADJUST`) and `G28 Z`, either immediately before `BED_MESH_CALIBRATE` or after meshing strictly at `[bed_mesh] zero_reference_position` (where native Klipper `BED_MESH_CALIBRATE ADAPTIVE=1` guarantees `mesh_z = 0.000 mm`; legacy KAMP macros that relocate the zero reference off-centre should run `AUTO_TAP_Z` before meshing). Always use `APPLY=1` (never `SAVE=1`) inside `PRINT_START`, since mechanical Tap travel varies dynamically with plate and chamber temperature and `SAVE_CONFIG` restarts Klipper. The print-start cost is the heat-soak (300 s by default; 600 s recommended, `SOAK=0` skips it), one warmup tap plus five 8 mm/s passes with 5 mm retract. Accelerometer bursts run for < 1.2 s per pass during isolated slow Z-only moves, and the pure-Python EMA smoother finishes in < 20 ms on the host, operating cleanly on standard 1 Mbps CAN setups.
 
 ### Why do centre ripples appear on smooth or bare steel build plates when the perimeter thickness is correct?
 
