@@ -203,6 +203,7 @@ If you're making a toolhead board, we'd be more than happy to tune one up for yo
 
 ```bash
 cd ~/voron-tap-auto-z
+chmod +x scripts/uninstall.sh
 ./scripts/uninstall.sh
 ```
 

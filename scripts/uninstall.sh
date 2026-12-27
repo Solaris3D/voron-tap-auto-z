@@ -28,6 +28,7 @@ while [[ $# -gt 0 ]]; do
 done
 
 DST_PY="${KLIPPER_DIR}/klippy/extras/vtap_auto_z.py"
+DST_PY2="${KLIPPER_DIR}/klippy/extras/tap_thermal_ladder.py"
 
 echo "=== voron-tap-auto-z Uninstaller ==="
 
@@ -36,6 +37,11 @@ if [[ -L "${DST_PY}" || -f "${DST_PY}" ]]; then
     rm -f "${DST_PY}"
 else
     echo "Module ${DST_PY} not found; nothing to remove."
+fi
+
+if [[ -L "${DST_PY2}" || -f "${DST_PY2}" ]]; then
+    echo "Removing ${DST_PY2}"
+    rm -f "${DST_PY2}"
 fi
 
 if [[ "${SKIP_RESTART}" -eq 0 ]]; then
