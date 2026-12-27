@@ -244,6 +244,14 @@ Run `AUTO_TAP_Z` after `QUAD_GANTRY_LEVEL` (or `Z_TILT_ADJUST`) and `G28 Z`, eit
 
 Before you even touch `z_adjust`, check the slicer's `First layer flow ratio`. Profiles for deep textured-PEI build plates will often have this set at 1.15-1.20 (+15-20% excess volume, or +0.050 mm on a 0.25 mm layer). The valleys of the textured-PEI build plate take some of that excess, whereas on a flat bare steel build plate the excess polymer is forced upwards into ploughed fish scale waves which can look like you have a too low Z-offset even if your physical Z-zero is spot on. Check at `First layer flow ratio = 1.00` before you go fiddling with `z_adjust`.
 
+### Does the slicer's build-plate selection affect the Z offset?
+
+On a Klipper profile, no — select the plate so the filament profile picks the right bed temperature, and leave Z to the module. OrcaSlicer's plate selection (Textured PEI Plate, Smooth High Temp Plate, and the rest) chooses the per-plate bed temperatures stored in the filament profile; the slicer core applies no plate-dependent Z offset, and the stock Voron profiles contain no plate-based Z logic. Plate Z trims exist only where a start G-code template branches on the `curr_bed_type` placeholder — Bambu Lab's profiles do (a `G29.1` trim of −0.01 to −0.04 mm for textured PEI, because nozzle homing there references the texture peaks). Three things will fight the module if they leak into a Klipper setup:
+
+- A non-zero **Z offset** in OrcaSlicer's printer settings. It is added to every exported Z coordinate, stacks on top of the calibrated offset, and is invisible to the module's `max_deviation` check. Keep it at 0.00 mm.
+- Plate-conditional `SET_GCODE_OFFSET` blocks pasted into the machine start G-code (the OrcaSlicer wiki's Klipper example is one). Issued after `AUTO_TAP_Z`, an absolute `Z=` overwrites the calibrated offset — the example's `Z=0.0` branch for non-textured plates would silently erase it.
+- A second trim in `PRINT_START`. If textured PEI still prints under-squished, that is the texture peak-to-valley bias (Test A measured a +20 µm mean first-layer excess on textured PEI), not a thickness error — the module has already measured the plate itself. Apply one small trim (about −0.02 mm) through the module's `z_adjust` only, never in both places.
+
 ## Third-Party Products
 
 Voron Tap Auto-Z is an independent open-source project by DavM. Third-party products that work with it, including the toolhead boards listed above, are not made, approved or endorsed by DavM unless stated otherwise in writing.
