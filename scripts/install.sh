@@ -2,7 +2,7 @@
 set -euo pipefail
 
 # voron-tap-auto-z installer
-# Symlinks klippy/extras/tap_auto_z.py into Klipper and optionally installs
+# Symlinks klippy/extras/vtap_auto_z.py into Klipper and optionally installs
 # the starter config into printer_data/config.
 
 REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -35,12 +35,12 @@ while [[ $# -gt 0 ]]; do
     esac
 done
 
-SRC_PY="${REPO_DIR}/klippy/extras/tap_auto_z.py"
-DST_PY="${KLIPPER_DIR}/klippy/extras/tap_auto_z.py"
+SRC_PY="${REPO_DIR}/klippy/extras/vtap_auto_z.py"
+DST_PY="${KLIPPER_DIR}/klippy/extras/vtap_auto_z.py"
 SRC_PY2="${REPO_DIR}/klippy/extras/tap_thermal_ladder.py"
 DST_PY2="${KLIPPER_DIR}/klippy/extras/tap_thermal_ladder.py"
-SRC_CFG="${REPO_DIR}/config/tap_auto_z.cfg"
-DST_CFG="${CONFIG_DIR}/tap_auto_z.cfg"
+SRC_CFG="${REPO_DIR}/config/vtap_auto_z.cfg"
+DST_CFG="${CONFIG_DIR}/vtap_auto_z.cfg"
 
 echo "=== voron-tap-auto-z Installer ==="
 
@@ -102,7 +102,7 @@ Installation complete!
 
 Next steps:
   1. Add this line to your printer.cfg:
-       [include tap_auto_z.cfg]
+       [include vtap_auto_z.cfg]
   2. Keep your normal negative [probe] z_offset in printer.cfg (do NOT zero it).
   3. Edit ${DST_CFG} to match your accel_chip, bed center (probe_x / probe_y),
      and thermal_expansion_coeff.
@@ -112,6 +112,6 @@ Next steps:
        G1 X150 Y150 Z10 F6000
        TAP_AUTO_Z_CALIBRATE SPEED=8
 
-Note: Whenever tap_auto_z.py is updated, always restart the Klipper *service*
+Note: Whenever vtap_auto_z.py is updated, always restart the Klipper *service*
 (not just FIRMWARE_RESTART) so Python loads the new module from disk.
 EOF

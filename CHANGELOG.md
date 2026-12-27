@@ -2,6 +2,15 @@
 
 All notable changes to **voron-tap-auto-z** are documented in this file.
 
+## [Unreleased]
+
+### Changed (breaking)
+- Renamed the Klipper extra and its configuration for a consistent namespace: `tap_auto_z.py` -> `vtap_auto_z.py`, `[tap_auto_z]` -> `[vtap_auto_z]`, `config/tap_auto_z.cfg` -> `config/vtap_auto_z.cfg`. The print-start macro `AUTO_TAP_Z` is renamed `AUTO_Z_OFFSET` (it sets the Z offset; the old name said nothing about what it does). The commands `TAP_AUTO_Z_CALIBRATE` and `CALIBRATE_TAP_THERMAL` are unchanged.
+- Migration from 1.0.0: rename the `[include tap_auto_z.cfg]` line to `[include vtap_auto_z.cfg]`, rename the `[tap_auto_z]` section header to `[vtap_auto_z]`, and rename the `AUTO_TAP_Z` call in your print-start macro to `AUTO_Z_OFFSET`. Re-run `scripts/install.sh` to refresh the symlinks.
+
+### Added
+- Heat-soak step (`SOAK`): `TAP_AUTO_Z_CALIBRATE` now holds the nozzle at `probe_temp` before probing, counting only in-band time, with a per-minute countdown, so probing starts from the equilibrated thermal state the ladder calibrations assume. Config `soak_time` (default 300 s; 600 s recommended, 300 s minimum; `SOAK=0` skips). The `AUTO_Z_OFFSET` macro threads `SOAK` through.
+
 ## [1.0.0] - 2026-12-25
 
 > First public release (v1.0.0, 25 Dec 2026). An interim renumber to 0.1 was considered and reversed the same day; the release stands as 1.0.0. Validation so far is on a single printer and is being extended under the paper's closure test plan.

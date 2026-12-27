@@ -1,5 +1,5 @@
 # voron-tap-auto-z: Automated bracketed hotend thermal-expansion ladder
-# Measures linear nozzle-to-heatbreak expansion (mm/deg C) for [tap_auto_z].
+# Measures linear nozzle-to-heatbreak expansion (mm/deg C) for [vtap_auto_z].
 #
 # Copyright (C) 2026 DavM
 # Distributed under the terms of the GNU GPLv3 license.
@@ -426,7 +426,7 @@ class TapThermalLadder:
                 "Implied lift at 270 C (vs %.0f C): %+.4f mm (%+.1f um)"
                 % (res['t_anchor'], lift_270, lift_270 * 1000.0)
             )
-            gcmd.respond_info("Paste into tap_auto_z.cfg under [tap_auto_z]:")
+            gcmd.respond_info("Paste into vtap_auto_z.cfg under [vtap_auto_z]:")
             gcmd.respond_info(
                 "  thermal_expansion_coeff: %.6f" % res['coeff_mm_c']
             )

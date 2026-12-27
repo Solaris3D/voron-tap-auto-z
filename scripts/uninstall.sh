@@ -27,7 +27,7 @@ while [[ $# -gt 0 ]]; do
     esac
 done
 
-DST_PY="${KLIPPER_DIR}/klippy/extras/tap_auto_z.py"
+DST_PY="${KLIPPER_DIR}/klippy/extras/vtap_auto_z.py"
 
 echo "=== voron-tap-auto-z Uninstaller ==="
 
@@ -53,7 +53,7 @@ cat <<EOF
 
 Uninstall complete.
 Remember to remove:
-  - [include tap_auto_z.cfg] from printer.cfg
-  - AUTO_TAP_Z calls from your PRINT_START macro
-  - [update_manager voron_tap_auto_z] from moonraker.conf (if added)
+  - [include vtap_auto_z.cfg] from printer.cfg
+  - AUTO_Z_OFFSET calls from your PRINT_START macro
+  - [update_manager voron_vtap_auto_z] from moonraker.conf (if added)
 EOF

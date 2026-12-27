@@ -98,12 +98,12 @@ Developed and tuned on the **[BIGTREETECH EBB SB2209 CAN V1.0 (RP2040)](https://
 2. Add this to `printer.cfg`:
 
    ```ini
-   [include tap_auto_z.cfg]
+   [include vtap_auto_z.cfg]
    ```
 
 3. Keep your current negative `[probe] z_offset` — the one your printer already runs on. Do not set it to 0. It is the fallback and safety line: unused on a successful calibration, and the offset the print continues on if a calibration is rejected.
 
-4. Set the three printer-specific values in `tap_auto_z.cfg`. Most options can stay at their defaults, except these:
+4. Set the three printer-specific values in `vtap_auto_z.cfg`. Most options can stay at their defaults, except these:
 
    - `probe_x` / `probe_y` — the point where calibration probes. Set them to your `[bed_mesh] zero_reference_position`, so the calibration runs at the same point your bed mesh treats as zero, sized to your bed: the shipped (150, 150) is the example for a 300 mm bed — use (125, 125) for 250 mm, (175, 175) for 350 mm.
    - `accel_chip` — the exact name of your accelerometer as Klipper knows it. The default `adxl345` fails on boards where the chip has a name such as `adxl345 hotend`, and on LIS2DW boards.
@@ -113,14 +113,14 @@ Developed and tuned on the **[BIGTREETECH EBB SB2209 CAN V1.0 (RP2040)](https://
 
 6. *(Optional)* Enable the Moonraker update manager: append the contents of [`config/moonraker_update_manager.conf`](config/moonraker_update_manager.conf) to `~/printer_data/config/moonraker.conf` (updating the `origin` URL) and restart Moonraker.
 
-7. Add `AUTO_TAP_Z` to your print-start macro, after gantry levelling and `G28 Z`, **before** the bed mesh — or run it at your `[bed_mesh] zero_reference_position`. Running it at a different point with a mesh loaded can bias the result; the module warns if it detects this.
+7. Add `AUTO_Z_OFFSET` to your print-start macro, after gantry levelling and `G28 Z`, **before** the bed mesh — or run it at your `[bed_mesh] zero_reference_position`. Running it at a different point with a mesh loaded can bias the result; the module warns if it detects this.
 
    ```gcode
    QUAD_GANTRY_LEVEL
    G28 Z
 
    {% set EXTRUDER_TEMP = printer["gcode_macro START_PRINT"].extruder_target | float %}
-   AUTO_TAP_Z TARGET_TEMP={EXTRUDER_TEMP}
+   AUTO_Z_OFFSET TARGET_TEMP={EXTRUDER_TEMP}
 
    BED_MESH_CALIBRATE
    M109 S{EXTRUDER_TEMP}
@@ -130,7 +130,7 @@ Developed and tuned on the **[BIGTREETECH EBB SB2209 CAN V1.0 (RP2040)](https://
 
    The macro first heat-soaks the nozzle at the probing temperature (150 °C by default), so probing starts from a settled thermal state: 300 s by default, 600 s recommended, 300 s the minimum. Set `soak_time` in the config or pass `SOAK=600` to change it; `SOAK=0` skips the soak.
 
-   > **Using Klipper's `[z_thermal_adjust]`?** If its temperature source is the extruder — the nozzle-growth recipe in Klipper's Load Cell documentation, or Kalico's `[z_thermal_adjust nozzle]` — do not run both compensations: remove that section, or set `thermal_expansion_coeff: 0.0` here. Nozzle growth would otherwise be corrected twice. A frame-referenced `[z_thermal_adjust]` works alongside Tap Auto-Z — re-latch its reference immediately after `AUTO_TAP_Z`, before the bed mesh, with `SET_Z_THERMAL_ADJUST REF_TEMP={printer.z_thermal_adjust.temperature}`. Details: [Calibration Guide](docs/CALIBRATION_GUIDE.md) §3, "Using with Klipper's `[z_thermal_adjust]`".
+   > **Using Klipper's `[z_thermal_adjust]`?** If its temperature source is the extruder — the nozzle-growth recipe in Klipper's Load Cell documentation, or Kalico's `[z_thermal_adjust nozzle]` — do not run both compensations: remove that section, or set `thermal_expansion_coeff: 0.0` here. Nozzle growth would otherwise be corrected twice. A frame-referenced `[z_thermal_adjust]` works alongside Tap Auto-Z — re-latch its reference immediately after `AUTO_Z_OFFSET`, before the bed mesh, with `SET_Z_THERMAL_ADJUST REF_TEMP={printer.z_thermal_adjust.temperature}`. Details: [Calibration Guide](docs/CALIBRATION_GUIDE.md) §3, "Using with Klipper's `[z_thermal_adjust]`".
 
 8. Before the first print, run a dry run. It measures and prints the result, and does not change the offset:
 
@@ -187,7 +187,7 @@ The method, the signal processing, the timing, and the validation tables are in 
 
 The full config reference and G-code command reference are in the appendix of the report.
 
-The config options are also in [`config/tap_auto_z.cfg`](config/tap_auto_z.cfg), (commented out). The three values to check in step 4 of Install are the ones listed there.
+The config options are also in [`config/vtap_auto_z.cfg`](config/vtap_auto_z.cfg), (commented out). The three values to check in step 4 of Install are the ones listed there.
 
 ## Compatibility Reports
 
@@ -236,11 +236,11 @@ The accelerometer must be rigidly mounted to the *moving* Tap carriage/toolhead 
 
 ### Will probing at 8 mm/s cause wear, and what happens if the nozzle has filament ooze?
 
-Voron Tap's contact force is governed by magnetic preload rather than stepper motor torque (stock Voron Tap specifies a probing force of approximately 500–800 g; the reference StealthChanger shuttle's breakaway force is unmeasured, though it should be around the same figure given the similar magnetic setup — its pins and bushings are preloaded with 6×3 mm N52 magnets), so once that preload is overcome the toolhead lifts smoothly on its pins and bushings; 8 mm/s produced no visible dimpling on textured-PEI or bare-steel build plates at 150 °C (6.0 mm/s remains available for softer surfaces or brass nozzles, though marginal on hot PEI at 9.5σ). Soft filament debris at 150 °C cushions impact (lowering SNR) and compresses inconsistently (increasing spread). Always retract 1–2 mm at print end and wipe the nozzle before `AUTO_TAP_Z`; `min_snr` and `samples_tolerance` (0.025 mm) then reject contaminated passes.
+Voron Tap's contact force is governed by magnetic preload rather than stepper motor torque (stock Voron Tap specifies a probing force of approximately 500–800 g; the reference StealthChanger shuttle's breakaway force is unmeasured, though it should be around the same figure given the similar magnetic setup — its pins and bushings are preloaded with 6×3 mm N52 magnets), so once that preload is overcome the toolhead lifts smoothly on its pins and bushings; 8 mm/s produced no visible dimpling on textured-PEI or bare-steel build plates at 150 °C (6.0 mm/s remains available for softer surfaces or brass nozzles, though marginal on hot PEI at 9.5σ). Soft filament debris at 150 °C cushions impact (lowering SNR) and compresses inconsistently (increasing spread). Always retract 1–2 mm at print end and wipe the nozzle before `AUTO_Z_OFFSET`; `min_snr` and `samples_tolerance` (0.025 mm) then reject contaminated passes.
 
-### How does `AUTO_TAP_Z` interact with `BED_MESH_CALIBRATE`, `SAVE=1`, cycle time, and CAN bus load?
+### How does `AUTO_Z_OFFSET` interact with `BED_MESH_CALIBRATE`, `SAVE=1`, cycle time, and CAN bus load?
 
-Run `AUTO_TAP_Z` after `QUAD_GANTRY_LEVEL` (or `Z_TILT_ADJUST`) and `G28 Z`, either immediately before `BED_MESH_CALIBRATE` or after meshing strictly at `[bed_mesh] zero_reference_position` (where native Klipper `BED_MESH_CALIBRATE ADAPTIVE=1` guarantees `mesh_z = 0.000 mm`; legacy KAMP macros that relocate the zero reference off-centre should run `AUTO_TAP_Z` before meshing). Always use `APPLY=1` (never `SAVE=1`) inside `PRINT_START`, since mechanical Tap travel varies dynamically with plate and chamber temperature and `SAVE_CONFIG` restarts Klipper. The print-start cost is the heat-soak (300 s by default; 600 s recommended, `SOAK=0` skips it), one warmup tap plus five 8 mm/s passes with 5 mm retract. Accelerometer bursts run for < 1.2 s per pass during isolated slow Z-only moves, and the pure-Python EMA smoother finishes in < 20 ms on the host, operating cleanly on standard 1 Mbps CAN setups.
+Run `AUTO_Z_OFFSET` after `QUAD_GANTRY_LEVEL` (or `Z_TILT_ADJUST`) and `G28 Z`, either immediately before `BED_MESH_CALIBRATE` or after meshing strictly at `[bed_mesh] zero_reference_position` (where native Klipper `BED_MESH_CALIBRATE ADAPTIVE=1` guarantees `mesh_z = 0.000 mm`; legacy KAMP macros that relocate the zero reference off-centre should run `AUTO_Z_OFFSET` before meshing). Always use `APPLY=1` (never `SAVE=1`) inside `PRINT_START`, since mechanical Tap travel varies dynamically with plate and chamber temperature and `SAVE_CONFIG` restarts Klipper. The print-start cost is the heat-soak (300 s by default; 600 s recommended, `SOAK=0` skips it), one warmup tap plus five 8 mm/s passes with 5 mm retract. Accelerometer bursts run for < 1.2 s per pass during isolated slow Z-only moves, and the pure-Python EMA smoother finishes in < 20 ms on the host, operating cleanly on standard 1 Mbps CAN setups.
 
 ### Why do centre ripples appear on smooth or bare steel build plates when the perimeter thickness is correct?
 
@@ -251,7 +251,7 @@ Before you even touch `z_adjust`, check the slicer's `First layer flow ratio`. P
 On a Klipper profile, no — select the plate so the filament profile picks the right bed temperature, and leave Z to the module. OrcaSlicer's plate selection (Textured PEI Plate, Smooth High Temp Plate, and the rest) chooses the per-plate bed temperatures stored in the filament profile; the slicer core applies no plate-dependent Z offset ([OrcaSlicer PR #14030](https://github.com/OrcaSlicer/OrcaSlicer/pull/14030), closed without merging), and the stock Voron profiles contain no plate-based Z logic. Plate Z trims exist only where a start G-code template branches on the `curr_bed_type` placeholder — Bambu Lab's profiles do (a `G29.1` trim of −0.01 to −0.04 mm for textured PEI, because nozzle homing there references the texture peaks). That is the exception, not a standard feature: across all of OrcaSlicer's shipped vendor profiles, only Bambu Lab and Snapmaker apply any plate-based Z trim — Snapmaker's Klipper-based U1 passes −0.07 mm for the High Temp Plate into homing and mesh calibration ([profile source](https://github.com/OrcaSlicer/OrcaSlicer/blob/07a536bc23763bc1cf8b17f714aa0ae3cb6399dc/resources/profiles/Snapmaker/machine/Snapmaker%20U1%20(0.4%20nozzle).json)). Three things will fight the module if they leak into a Klipper setup:
 
 - A non-zero **Z offset** in OrcaSlicer's printer settings. It is added to every exported Z coordinate, stacks on top of the calibrated offset, and is invisible to the module's `max_deviation` check. Keep it at 0.00 mm.
-- Plate-conditional `SET_GCODE_OFFSET` blocks pasted into the machine start G-code (the OrcaSlicer wiki's Klipper example is one). Issued after `AUTO_TAP_Z`, an absolute `Z=` overwrites the calibrated offset — the example's `Z=0.0` branch for non-textured plates would silently erase it.
+- Plate-conditional `SET_GCODE_OFFSET` blocks pasted into the machine start G-code (the OrcaSlicer wiki's Klipper example is one). Issued after `AUTO_Z_OFFSET`, an absolute `Z=` overwrites the calibrated offset — the example's `Z=0.0` branch for non-textured plates would silently erase it.
 - A second trim in `PRINT_START`. If textured PEI still prints under-squished, that is the texture peak-to-valley bias (Test A measured a +20 µm mean first-layer excess on textured PEI), not a thickness error — the module has already measured the plate itself. Apply one small trim (about −0.02 mm) through the module's `z_adjust` only, never in both places.
 
 ## Third-Party Products

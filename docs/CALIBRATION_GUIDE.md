@@ -59,7 +59,7 @@ Nozzle-to-heatbreak expansion varies by hotend geometry (e.g., Bambu-style, Rapi
 2. Toolhead thermally settled: heat-soak bed and chamber (e.g., `110 °C` bed, `55 °C` chamber for 15–20 min), or hold the nozzle at 150 °C for 20–30 minutes. A toolhead that is still warming up ruins the run — see "Reading the result".
 3. Home (`G28`), then run `CALIBRATE_TAP_THERMAL` and read the safety checklist, then `CALIBRATE_TAP_THERMAL CONFIRM=1`. The macro always cools the hotend down and parks afterwards.
 
-> **Tip:** If you prefer zero temperature modeling, set `thermal_expansion_coeff: 0.0` in the `[tap_auto_z]` section of your config. The shipped config sets `0.000279`; `0.0` is only the module's fallback when the line is omitted entirely.
+> **Tip:** If you prefer zero temperature modeling, set `thermal_expansion_coeff: 0.0` in the `[vtap_auto_z]` section of your config. The shipped config sets `0.000279`; `0.0` is only the module's fallback when the line is omitted entirely.
 
 ### Reading the result — and when to trust it
 
@@ -72,7 +72,7 @@ The macro therefore checks its own run before offering a value. Its result block
 - **Drift check** — the opening-to-closing 150 °C drift must be ≤ 25% of the fitted 150→300 °C lift. Drift larger than that means the run mostly measured the machine warming up, not the hotend expanding.
 - **Monotonicity check** — after drift correction, each hotter step must read at least as high as the one before (5 µm tolerance).
 
-**If all four pass**, the macro prints `RESULT: ACCEPT` and the line to copy into `tap_auto_z.cfg` under `[tap_auto_z]`, exactly as printed:
+**If all four pass**, the macro prints `RESULT: ACCEPT` and the line to copy into `vtap_auto_z.cfg` under `[vtap_auto_z]`, exactly as printed:
 
 ```
 thermal_expansion_coeff: 0.000279
@@ -93,10 +93,10 @@ Worked examples, both real runs on the reference printer:
 
 Klipper's own `[z_thermal_adjust]` compensates Z movement as temperatures change, and it can overlap with this module's `thermal_expansion_coeff`. Mainline Klipper allows only one `[z_thermal_adjust]` section, so a printer runs it in one of two ways:
 
-- **Keyed to the extruder** — Klipper's Load Cell documentation prescribes this for nozzle growth (`sensor_list: extruder`, a negative `temp_coeff`, around −0.00045 mm/°C in the documented example); Kalico exposes the same idea as `[z_thermal_adjust nozzle]`, with an automated `Z_THERMAL_ADJUST_CALIBRATE`. This corrects the *same* nozzle growth that `thermal_expansion_coeff` corrects. **Never run both.** Either remove the extruder-referenced `[z_thermal_adjust]` section, or set `thermal_expansion_coeff: 0.0` in `[tap_auto_z]`. Over a 150 → 270 °C heat-up, running both double-counts roughly 30–55 µm of lift.
-- **Keyed to a frame sensor** — this compensates frame expansion, a different movement, and works alongside Tap Auto-Z. Keep the sequence tight: home Z (`G28 Z`) immediately before `AUTO_TAP_Z`, so the frame adjustment latched at homing and the calibration describe the same thermal state. Then re-latch the reference immediately after `AUTO_TAP_Z` — before `BED_MESH_CALIBRATE` — with `SET_Z_THERMAL_ADJUST REF_TEMP={printer.z_thermal_adjust.temperature}`. That zeroes the frame adjustment at the thermal state the calibration just measured, so frame warming during the mesh and the print is tracked by `[z_thermal_adjust]` alone: no double count, and no uncompensated gap. (Re-latching only after the mesh would fold the drift accumulated during meshing into the new reference and leave it uncompensated.)
+- **Keyed to the extruder** — Klipper's Load Cell documentation prescribes this for nozzle growth (`sensor_list: extruder`, a negative `temp_coeff`, around −0.00045 mm/°C in the documented example); Kalico exposes the same idea as `[z_thermal_adjust nozzle]`, with an automated `Z_THERMAL_ADJUST_CALIBRATE`. This corrects the *same* nozzle growth that `thermal_expansion_coeff` corrects. **Never run both.** Either remove the extruder-referenced `[z_thermal_adjust]` section, or set `thermal_expansion_coeff: 0.0` in `[vtap_auto_z]`. Over a 150 → 270 °C heat-up, running both double-counts roughly 30–55 µm of lift.
+- **Keyed to a frame sensor** — this compensates frame expansion, a different movement, and works alongside Tap Auto-Z. Keep the sequence tight: home Z (`G28 Z`) immediately before `AUTO_Z_OFFSET`, so the frame adjustment latched at homing and the calibration describe the same thermal state. Then re-latch the reference immediately after `AUTO_Z_OFFSET` — before `BED_MESH_CALIBRATE` — with `SET_Z_THERMAL_ADJUST REF_TEMP={printer.z_thermal_adjust.temperature}`. That zeroes the frame adjustment at the thermal state the calibration just measured, so frame warming during the mesh and the print is tracked by `[z_thermal_adjust]` alone: no double count, and no uncompensated gap. (Re-latching only after the mesh would fold the drift accumulated during meshing into the new reference and leave it uncompensated.)
 
-`tap_auto_z.py` cannot see an active `[z_thermal_adjust]` adjustment — its deviation guard compares against the saved offset only — so this check is yours to make once, at install time.
+`vtap_auto_z.py` cannot see an active `[z_thermal_adjust]` adjustment — its deviation guard compares against the saved offset only — so this check is yours to make once, at install time.
 
 ---
 
