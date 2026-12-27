@@ -30,6 +30,19 @@ def _median(vals):
     return 0.5 * (s[mid - 1] + s[mid])
 
 
+def _trimmed_range(vals):
+    """Range after dropping the single lowest and highest values.
+
+    Robust to one wild sample on either side (e.g. a single late optical
+    trigger). With fewer than 5 samples there is nothing safe to trim,
+    so the raw range is returned.
+    """
+    if len(vals) < 5:
+        return max(vals) - min(vals)
+    s = sorted(vals)
+    return s[-2] - s[1]
+
+
 def _ols_fit(xs, ys):
     """Pure-Python OLS linear fit returning (slope, intercept, r2, residuals)."""
     xm = _mean(xs)
@@ -88,6 +101,7 @@ def analyze_ladder_records(records):
             'mean': r.get('mean', r['median']),
             'sd': r.get('sd', 0.0),
             'range': r.get('range', 0.0),
+            'trimmed_range': r.get('trimmed_range', r.get('range', 0.0)),
             'base_z': base_z,
             'corr_um': corr_um,
             'is_return': (idx == len(records) - 1),
@@ -127,6 +141,10 @@ class TapThermalLadder:
         self.retract_dist = config.getfloat('retract_dist', 2.0, minval=1.0)
         self.samples = config.getint('samples', 5, minval=3)
         self.dwell_sec = config.getfloat('dwell_sec', 300.0, minval=0.0)
+        # Within-step spread gate: worst per-step trimmed range (mm) the
+        # ladder tolerates before refusing the fit. 0 disables the gate.
+        self.max_step_spread = config.getfloat(
+            'max_step_spread', 0.025, minval=0.0)
 
         self.last_coeff = None
         self.last_slope_um_c = None
@@ -287,6 +305,7 @@ class TapThermalLadder:
                 avg = _mean(z_vals)
                 sd = _std(z_vals, avg)
                 rng = max(z_vals) - min(z_vals)
+                trng = _trimmed_range(z_vals)
                 records.append({
                     'temp': target_c,
                     'time_s': t_now,
@@ -294,11 +313,12 @@ class TapThermalLadder:
                     'mean': avg,
                     'sd': sd,
                     'range': rng,
+                    'trimmed_range': trng,
                 })
                 gcmd.respond_info(
                     "  [%d/%d] %.0f C: median=%.6f mm | mean=%.6f | "
-                    "sd=%.6f | range=%.6f"
-                    % (idx + 1, len(temps), target_c, med, avg, sd, rng)
+                    "sd=%.6f | range=%.6f | trng=%.6f"
+                    % (idx + 1, len(temps), target_c, med, avg, sd, rng, trng)
                 )
         finally:
             # Always cool/restore hotend and lift nozzle — never stay at 300 C
@@ -328,10 +348,11 @@ class TapThermalLadder:
         for s in res['steps']:
             lbl = "%3.0f C (return)" % s['temp'] if s['is_return'] else "%3.0f C         " % s['temp']
             gcmd.respond_info(
-                "  %s | t=%4.1f min | med=%.6f mm (sd=%.6f, rng=%.6f) | "
+                "  %s | t=%4.1f min | med=%.6f mm (sd=%.6f, rng=%.6f, "
+                "trng=%.6f) | "
                 "base=%.6f mm | corr=%5.1f um"
                 % (lbl, s['dt_min'], s['median'], s['sd'], s['range'],
-                   s['base_z'], s['corr_um'])
+                   s['trimmed_range'], s['base_z'], s['corr_um'])
             )
 
         gcmd.respond_info(
@@ -416,8 +437,28 @@ class TapThermalLadder:
                    min_step_um, min_step_pair[0], min_step_pair[1])
             )
 
+        # (e) Within-step spread: worst per-step trimmed range must stay
+        # within max_step_spread. Trimming makes the gate robust to a
+        # single late trigger; two or more dispersed probes still fail.
+        if self.max_step_spread > 0.0:
+            worst = max(res['steps'], key=lambda s: s['trimmed_range'])
+            spread_ok = worst['trimmed_range'] <= self.max_step_spread
+            gcmd.respond_info(
+                "Step spread check: %s (worst trimmed range %.6f mm at "
+                "%.0f C, raw range %.6f mm; limit %.3f mm)"
+                % ("PASS" if spread_ok else "FAIL",
+                   worst['trimmed_range'], worst['temp'], worst['range'],
+                   self.max_step_spread)
+            )
+        else:
+            spread_ok = True
+            gcmd.respond_info(
+                "Step spread check: SKIPPED (max_step_spread = 0 "
+                "disables the gate)"
+            )
+
         # Verdict
-        if slope_ok and r2_ok and drift_ok and mono_ok:
+        if slope_ok and r2_ok and drift_ok and mono_ok and spread_ok:
             gcmd.respond_info(
                 "RESULT: ACCEPT — this coefficient is safe to use."
             )
@@ -448,6 +489,14 @@ class TapThermalLadder:
                 "heat-soaked), ensure a clean nozzle on bare spring steel, "
                 "and re-run."
             )
+            if not spread_ok:
+                gcmd.respond_info(
+                    "Step spread failure: at least one step's probes were "
+                    "too dispersed even after trimming the single highest "
+                    "and lowest samples — suspect repeated late optical "
+                    "triggers at high temperature. Inspect the per-step "
+                    "trng values above and re-run."
+                )
         gcmd.respond_info("===========================================================")
 
 
