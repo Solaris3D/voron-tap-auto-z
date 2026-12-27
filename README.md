@@ -120,7 +120,7 @@ Developed and tuned on the **[BIGTREETECH EBB SB2209 CAN V1.0 (RP2040)](https://
    G28 Z
 
    {% set EXTRUDER_TEMP = printer["gcode_macro START_PRINT"].extruder_target | float %}
-   AUTO_Z_OFFSET TARGET_TEMP={EXTRUDER_TEMP}
+   AUTO_Z_OFFSET TARGET_TEMP={EXTRUDER_TEMP} SOAK=300
 
    BED_MESH_CALIBRATE
    M109 S{EXTRUDER_TEMP}
