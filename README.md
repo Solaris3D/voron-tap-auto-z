@@ -106,7 +106,7 @@ Developed and tuned on the **[BIGTREETECH EBB SB2209 CAN V1.0 (RP2040)](https://
 4. Set the three printer-specific values in `vtap_auto_z.cfg`, in the order you meet them in the file. Most options can stay at their defaults, except these:
 
    - `accel_chip` — the exact name of your accelerometer as Klipper knows it. The default `adxl345` fails on boards where the chip has a name such as `adxl345 hotend`, and on LIS2DW boards.
-   - `thermal_expansion_coeff` — hotend-specific. The shipped value was measured on one hotend; measure your own (see the calibration guide) or set `0.0`.
+   - `thermal_expansion_coeff` — hotend-specific. The shipped value was measured on one hotend and is usable in most instances; for precision, measure your own (see the calibration guide) or set `0.0`.
    - `variable_probe_x` / `variable_probe_y` — in `[gcode_macro AUTO_Z_OFFSET]`. These set the point where the pre-print calibration probes. Set them to your `[bed_mesh] zero_reference_position`, so the calibration runs at the same point your bed mesh treats as zero, sized to your bed: the shipped (150, 150) is the example for a 300 mm bed — use (125, 125) for 250 mm, (175, 175) for 350 mm. The thermal ladder lower in the same file has its own `probe_x` / `probe_y` under `[tap_thermal_ladder]` — set those to the same point if you run the ladder.
 
      ![The two lines to edit: variable_probe_x and variable_probe_y at the top of the AUTO_Z_OFFSET macro in vtap_auto_z.cfg](docs/images/12_probe_xy_variables.png)
