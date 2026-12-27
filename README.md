@@ -109,6 +109,8 @@ Developed and tuned on the **[BIGTREETECH EBB SB2209 CAN V1.0 (RP2040)](https://
    - `thermal_expansion_coeff` — hotend-specific. The shipped value was measured on one hotend and is usable in most instances; for precision, measure your own (see the calibration guide) or set `0.0`.
    - `variable_probe_x` / `variable_probe_y` — in `[gcode_macro AUTO_Z_OFFSET]`. These set the point where the pre-print calibration probes. Set them to your `[bed_mesh] zero_reference_position`, so the calibration runs at the same point your bed mesh treats as zero, sized to your bed: the shipped (150, 150) is the example for a 300 mm bed — use (125, 125) for 250 mm, (175, 175) for 350 mm. The thermal ladder lower in the same file has its own `probe_x` / `probe_y` under `[tap_thermal_ladder]` — set those to the same point if you run the ladder.
 
+   - `[bed_mesh] zero_reference_position` — in your own `printer.cfg`, not this file. If your `[bed_mesh]` section does not define one, add it, set to the same point as `variable_probe_x` / `variable_probe_y` above. Klipper has no default for it: without one, the mesh is never zeroed at any point, so a mesh loaded while calibrating biases the offset. The module warns if it detects this — setting the position is the fix.
+
      ![The two lines to edit: variable_probe_x and variable_probe_y at the top of the AUTO_Z_OFFSET macro in vtap_auto_z.cfg](docs/images/12_probe_xy_variables.png)
 
 5. **Restart the Klipper service**, not `FIRMWARE_RESTART`. Use `sudo systemctl restart klipper`, or **Power → Services → Klipper → Restart** in Mainsail or Fluidd. A firmware restart does not reload the new Python file.
@@ -243,6 +245,10 @@ Voron Tap's contact force is governed by magnetic preload rather than stepper mo
 ### How does `AUTO_Z_OFFSET` interact with `BED_MESH_CALIBRATE`, `SAVE=1`, cycle time, and CAN bus load?
 
 Run `AUTO_Z_OFFSET` after `QUAD_GANTRY_LEVEL` (or `Z_TILT_ADJUST`) and `G28 Z`, either immediately before `BED_MESH_CALIBRATE` or after meshing strictly at `[bed_mesh] zero_reference_position` (where native Klipper `BED_MESH_CALIBRATE ADAPTIVE=1` guarantees `mesh_z = 0.000 mm`; legacy KAMP macros that relocate the zero reference off-centre should run `AUTO_Z_OFFSET` before meshing). Always use `APPLY=1` (never `SAVE=1`) inside `PRINT_START`, since mechanical Tap travel varies dynamically with plate and chamber temperature and `SAVE_CONFIG` restarts Klipper. The print-start cost is the heat-soak (300 s by default; 600 s recommended, `SOAK=0` skips it), one warmup tap plus five 8 mm/s passes with 5 mm retract. Accelerometer bursts run for < 1.2 s per pass during isolated slow Z-only moves, and the pure-Python EMA smoother finishes in < 20 ms on the host, operating cleanly on standard 1 Mbps CAN setups.
+
+### What if I don't have `zero_reference_position` set in `[bed_mesh]`?
+
+There is no default — Klipper's default is *no zero reference*, so the mesh is never zeroed at any point and every probed height applies as measured. Bed centre is not assumed. If you calibrate after meshing, the mesh height at the calibration point gets folded into your offset and then applied a second time by the mesh during the print (the module warns when an active mesh contributes more than 0.001 mm at the calibration point). Either set `zero_reference_position` to your calibration point — normally bed centre, matching `variable_probe_x` / `variable_probe_y` (Install step 4) — or run `AUTO_Z_OFFSET` before `BED_MESH_CALIBRATE`, or with the mesh cleared.
 
 ### Why do centre ripples appear on smooth or bare steel build plates when the perimeter thickness is correct?
 
