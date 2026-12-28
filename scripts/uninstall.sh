@@ -51,6 +51,9 @@ fi
 if [[ -L "${DST_CFG2}" ]]; then
     echo "Removing macros symlink ${DST_CFG2}"
     rm -f "${DST_CFG2}"
+elif [[ -f "${DST_CFG2}" ]] && grep -q "SHIPPED FILE: do not edit" "${DST_CFG2}"; then
+    echo "Removing macros file ${DST_CFG2} (shipped copy)"
+    rm -f "${DST_CFG2}"
 fi
 
 if [[ "${SKIP_RESTART}" -eq 0 ]]; then
