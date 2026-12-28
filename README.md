@@ -164,14 +164,14 @@ Developed and tuned on the **[BIGTREETECH EBB SB2209 CAN V1.0 (RP2040)](https://
 
 ## Optional: Measure Your Own `thermal_expansion_coeff`
 
-**You may not need this.** The shipped default (`0.000279 mm/°C`, measured on a Red Lizard K1 (Dragon-style) hotend) is a reasonable starting point — but it is one hotend's value: the reference hotend's own accepted automated ladders fitted 0.000253–0.000319, and a different hotend can sit far outside that range (an X1-format hotend on the reference printer fitted ~0.00046). On a different hotend, measuring your own is the accurate route.
+**You may not need this.** The shipped default (`0.000279 mm/°C`, measured on a Red Lizard K1 (Dragon-style) hotend) is a reasonable starting point — but it is one hotend's value: the reference hotend's own accepted automated ladders fitted 0.000253–0.000319, and a different hotend can sit far outside that range (a Bambu X1C-format hotend on the reference printer fitted ~0.00046). On a different hotend, measuring your own is the accurate route.
 
 **Tested hotend values** (ladder-measured on the reference printer; both ship as entries in `config/vtap_auto_z.cfg`):
 
 | Hotend | Nozzle | `thermal_expansion_coeff` |
 |---|---|---|
 | Red Lizard K1 (Dragon-style, standard non-UHF) | 0.4 mm hardened-steel CHT | 0.000279 mm/°C |
-| X1-format (integrated nozzle–block unit) | 0.4 mm hardened-steel CHT | 0.00046 mm/°C |
+| Bambu X1C format (integrated nozzle–block unit) | 0.4 mm hardened-steel CHT | 0.00046 mm/°C |
 
 **Hotend makers: if you would like your hotend's value published here, get in touch** — open a [Discussion](https://github.com/Solaris3D/voron-tap-auto-z/discussions). Two routes: run the ladder on your own Tap printer and share the passing log, or send the hotend here to be measured on the reference printer. Either way, published values come from gated `CALIBRATE_TAP_THERMAL` runs only (all six checks passed).
 
