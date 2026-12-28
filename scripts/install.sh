@@ -10,6 +10,7 @@ KLIPPER_DIR="${HOME}/klipper"
 CONFIG_DIR="${HOME}/printer_data/config"
 KLIPPER_SERVICE="klipper"
 SKIP_RESTART=0
+ALLOW_STALE=0
 
 usage() {
     cat <<EOF
@@ -20,6 +21,7 @@ Options:
   -c, --config-dir PATH    Path to Klipper config dir (default: ~/printer_data/config)
   -s, --service NAME       Klipper systemd service name (default: klipper)
       --no-restart         Do not restart the Klipper service automatically
+      --allow-stale        Install even if this clone is behind its upstream
   -h, --help               Show this help message
 EOF
 }
@@ -30,6 +32,7 @@ while [[ $# -gt 0 ]]; do
         -c|--config-dir)  CONFIG_DIR="$2"; shift 2 ;;
         -s|--service)     KLIPPER_SERVICE="$2"; shift 2 ;;
         --no-restart)     SKIP_RESTART=1; shift ;;
+        --allow-stale)    ALLOW_STALE=1; shift ;;
         -h|--help)        usage; exit 0 ;;
         *) echo "Unknown option: $1" >&2; usage; exit 1 ;;
     esac
@@ -55,6 +58,28 @@ fi
 if [[ ! -f "${SRC_PY}" ]]; then
     echo "ERROR: Source module not found at ${SRC_PY}" >&2
     exit 1
+fi
+
+# Freshness check: this installer installs whatever generation the local
+# clone is at, so a stale clone installs stale code and a stale starter
+# config — silently, and consistently enough that the cfg_version
+# handshake cannot catch it. Compare against the upstream before
+# touching anything. No upstream / not a git clone: nothing to check.
+INSTALL_COMMIT="$(git -C "${REPO_DIR}" rev-parse --short HEAD 2>/dev/null || echo unknown)"
+if [[ "${ALLOW_STALE}" -eq 0 ]] \
+    && git -C "${REPO_DIR}" rev-parse --abbrev-ref --symbolic-full-name '@{u}' >/dev/null 2>&1; then
+    if GIT_TERMINAL_PROMPT=0 timeout 15 git -C "${REPO_DIR}" fetch --quiet 2>/dev/null; then
+        BEHIND="$(git -C "${REPO_DIR}" rev-list --count 'HEAD..@{u}' 2>/dev/null || echo 0)"
+        if [[ "${BEHIND}" -gt 0 ]]; then
+            echo "ERROR: this clone is ${BEHIND} commit(s) behind its upstream (at ${INSTALL_COMMIT})." >&2
+            echo "Installing now would install an old generation of the code and starter config." >&2
+            echo "Run:  git -C \"${REPO_DIR}\" pull" >&2
+            echo "then re-run this installer. To install this older generation anyway: $0 --allow-stale" >&2
+            exit 1
+        fi
+    else
+        echo "Note: could not reach the upstream repo to check for updates; installing ${INSTALL_COMMIT} as-is."
+    fi
 fi
 
 if command -v python3 >/dev/null 2>&1; then
@@ -103,6 +128,7 @@ fi
 cat <<EOF
 
 Installation complete!
+Installed from commit: ${INSTALL_COMMIT}
 
 Next steps:
   1. Add these lines to your printer.cfg:
