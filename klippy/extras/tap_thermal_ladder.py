@@ -253,6 +253,24 @@ class TapThermalLadder:
         return None
 
     def cmd_TAP_THERMAL_LADDER_RUN(self, gcmd):
+        # The CALIBRATE_TAP_THERMAL macro extends idle_timeout to
+        # 3600 s before calling and restores it afterwards -- but a
+        # raise from this command aborts the macro before its restore
+        # line runs, leaving the timeout at 3600 s. When the macro
+        # passes IDLE_RESTORE, restore it here, in a finally, so the
+        # configured timeout survives an aborted run as well.
+        idle_restore = gcmd.get_float('IDLE_RESTORE', None, minval=0.0)
+        try:
+            self._run_ladder(gcmd)
+        finally:
+            if idle_restore is not None:
+                try:
+                    self.gcode.run_script_from_command(
+                        "SET_IDLE_TIMEOUT TIMEOUT=%.0f" % idle_restore)
+                except Exception:
+                    pass
+
+    def _run_ladder(self, gcmd):
         confirm = gcmd.get_int('CONFIRM', 0)
         if confirm != 1:
             raise gcmd.error(

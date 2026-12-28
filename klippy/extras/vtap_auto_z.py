@@ -152,8 +152,8 @@ class TapAutoZ:
         self.probe_temp_tolerance = config.getfloat(
             'probe_temp_tolerance', 10.0, above=0.0
         )
-        # Heat-soak at probe_temp before probing (seconds; 0 disables).
-        # 300 s is the minimum; 600 s is recommended.
+        # Heat-soak at probe_temp before probing (seconds; 0 skips).
+        # 300 s is the default; 600 s is recommended.
         self.soak_time = config.getfloat('soak_time', 300.0, minval=0.0)
         self.thermal_expansion_coeff = config.getfloat(
             'thermal_expansion_coeff', 0.0, minval=0.0
@@ -164,6 +164,16 @@ class TapAutoZ:
         self.min_gravity_accel = config.getfloat(
             'min_gravity_accel', 5000.0, minval=0.0
         )
+
+        # Calibration point. This object reads the keys itself so they
+        # are always parser-consumed: the AUTO_Z_OFFSET macro reads them
+        # via configfile settings and the thermal ladder falls back to
+        # them, but if a user sets ladder-specific points in
+        # [tap_thermal_ladder] the ladder's fallback read is skipped --
+        # without the reads here, the [vtap_auto_z] copies would trip
+        # Klipper's unused-option startup error.
+        self.probe_x = config.getfloat('probe_x', 150.0)
+        self.probe_y = config.getfloat('probe_y', 150.0)
 
         # Exposed status fields for macros / UI
         self._reset_last_status()
@@ -505,68 +515,95 @@ class TapAutoZ:
         if soak_secs <= 0.0:
             return
         reactor = self.printer.get_reactor()
-        # Heat the ACTIVE extruder's heater (toolchangers may not be on
-        # the literal 'extruder'); fall back to the named heater.
-        heater = None
-        toolhead = self.printer.lookup_object('toolhead')
-        if hasattr(toolhead, 'get_extruder'):
+        # A long soak issues no new commands, so Klipper's idle_timeout
+        # (default 600 s) can fire mid-soak on a console-run calibration
+        # and drop the heaters. Extend it past the soak's own wall-clock
+        # deadline (soak + 900 s) for the duration of the soak and
+        # restore it afterwards -- the same pattern the ladder macro
+        # uses. Best-effort: a failure here must never break the
+        # calibration itself.
+        idle_prev = None
+        idle_obj = self.printer.lookup_object('idle_timeout', None)
+        if idle_obj is not None:
             try:
-                extruder = toolhead.get_extruder()
-                if extruder is not None:
-                    heater = extruder.get_heater()
+                cur_idle = float(getattr(idle_obj, 'idle_timeout', 0.0))
+                if cur_idle > 0.0 and soak_secs + 900.0 > cur_idle:
+                    self.gcode.run_script_from_command(
+                        "SET_IDLE_TIMEOUT TIMEOUT=%.0f"
+                        % (soak_secs + 900.0))
+                    idle_prev = cur_idle
             except Exception:
-                heater = None
-        if heater is None:
-            pheaters = self.printer.lookup_object('heaters')
-            heater = pheaters.lookup_heater('extruder')
-        # The soak band must not extend past the bed-protection abort
-        # limit: a nozzle inside a wider band would complete the soak
-        # and then abort on the first pass.
-        band = min(self.probe_temp_tolerance,
-                   self.max_probe_temp - self.probe_temp)
-        if band < 0.5:
-            band = 0.5
-        res0 = heater.get_temp(reactor.monotonic())
-        prev_target = res0[1] if isinstance(res0, tuple) else 0.0
-        heater.set_temp(self.probe_temp)
-        gcmd.respond_info(
-            "TAP_AUTO_Z: heat-soak: holding nozzle at %.0fC for %ds "
-            "before probing (600s recommended, 300s minimum; SOAK=0 skips)"
-            % (self.probe_temp, soak_secs))
-        # Wall-clock guard: waiting for the band plus the soak itself,
-        # with generous margin, then give up loudly rather than hang.
-        deadline = reactor.monotonic() + soak_secs + 900.0
-        soaked = 0.0
-        next_announce = soak_secs - 60.0
-        was_in_band = False
-        while soaked < soak_secs:
-            curtime = reactor.monotonic()
-            if curtime > deadline:
-                heater.set_temp(prev_target)
-                raise gcmd.error(
-                    "TAP_AUTO_Z: heat-soak aborted: nozzle did not stay "
-                    "within +/-%.1fC of probe_temp %.0fC (heater target "
-                    "restored to %.0fC)"
-                    % (band, self.probe_temp, prev_target))
-            res = heater.get_temp(curtime)
-            temp = res[0] if isinstance(res, tuple) else res
-            in_band = (abs(temp - self.probe_temp)
-                       <= band)
-            if in_band:
-                if not was_in_band:
-                    gcmd.respond_info(
-                        "TAP_AUTO_Z: heat-soak: nozzle at probe_temp; "
-                        "soak running")
-                remaining = soak_secs - soaked
-                if 0.0 < next_announce and remaining <= next_announce + 1.0:
-                    gcmd.respond_info(
-                        "TAP_AUTO_Z: heat-soak: %d min remaining"
-                        % int(next_announce / 60.0 + 0.5))
-                    next_announce -= 60.0
-                soaked += 1.0
-            reactor.pause(curtime + 1.0)
-            was_in_band = in_band
-        gcmd.respond_info("TAP_AUTO_Z: heat-soak complete; probing")
+                idle_prev = None
+        try:
+            # Heat the ACTIVE extruder's heater (toolchangers may not be on
+            # the literal 'extruder'); fall back to the named heater.
+            heater = None
+            toolhead = self.printer.lookup_object('toolhead')
+            if hasattr(toolhead, 'get_extruder'):
+                try:
+                    extruder = toolhead.get_extruder()
+                    if extruder is not None:
+                        heater = extruder.get_heater()
+                except Exception:
+                    heater = None
+            if heater is None:
+                pheaters = self.printer.lookup_object('heaters')
+                heater = pheaters.lookup_heater('extruder')
+            # The soak band must not extend past the bed-protection abort
+            # limit: a nozzle inside a wider band would complete the soak
+            # and then abort on the first pass.
+            band = min(self.probe_temp_tolerance,
+                       self.max_probe_temp - self.probe_temp)
+            if band < 0.5:
+                band = 0.5
+            res0 = heater.get_temp(reactor.monotonic())
+            prev_target = res0[1] if isinstance(res0, tuple) else 0.0
+            heater.set_temp(self.probe_temp)
+            gcmd.respond_info(
+                "TAP_AUTO_Z: heat-soak: holding nozzle at %.0fC for %ds "
+                "before probing (600s recommended, 300s minimum; SOAK=0 skips)"
+                % (self.probe_temp, soak_secs))
+            # Wall-clock guard: waiting for the band plus the soak itself,
+            # with generous margin, then give up loudly rather than hang.
+            deadline = reactor.monotonic() + soak_secs + 900.0
+            soaked = 0.0
+            next_announce = soak_secs - 60.0
+            was_in_band = False
+            while soaked < soak_secs:
+                curtime = reactor.monotonic()
+                if curtime > deadline:
+                    heater.set_temp(prev_target)
+                    raise gcmd.error(
+                        "TAP_AUTO_Z: heat-soak aborted: nozzle did not stay "
+                        "within +/-%.1fC of probe_temp %.0fC (heater target "
+                        "restored to %.0fC)"
+                        % (band, self.probe_temp, prev_target))
+                res = heater.get_temp(curtime)
+                temp = res[0] if isinstance(res, tuple) else res
+                in_band = (abs(temp - self.probe_temp)
+                           <= band)
+                if in_band:
+                    if not was_in_band:
+                        gcmd.respond_info(
+                            "TAP_AUTO_Z: heat-soak: nozzle at probe_temp; "
+                            "soak running")
+                    remaining = soak_secs - soaked
+                    if 0.0 < next_announce and remaining <= next_announce + 1.0:
+                        gcmd.respond_info(
+                            "TAP_AUTO_Z: heat-soak: %d min remaining"
+                            % int(next_announce / 60.0 + 0.5))
+                        next_announce -= 60.0
+                    soaked += 1.0
+                reactor.pause(curtime + 1.0)
+                was_in_band = in_band
+            gcmd.respond_info("TAP_AUTO_Z: heat-soak complete; probing")
+        finally:
+            if idle_prev is not None:
+                try:
+                    self.gcode.run_script_from_command(
+                        "SET_IDLE_TIMEOUT TIMEOUT=%.0f" % idle_prev)
+                except Exception:
+                    pass
 
     def cmd_TAP_AUTO_Z_CALIBRATE(self, gcmd):
         probe_speed = gcmd.get_float('SPEED', self.probe_speed, above=2.0)
@@ -1006,7 +1043,9 @@ class TapAutoZ:
                 msg = (
                     "TAP_AUTO_Z: Delta %+.4f mm exceeds max_deviation %.4f mm! "
                     "Refusing auto-apply (rejected=%d, trimmed=%s). "
-                    "Inspect nozzle or re-run with FORCE=1."
+                    "Inspect nozzle, or re-seed [probe] z_offset closer to the "
+                    "dry-run value and re-run. FORCE=1 bypasses this guard "
+                    "and the spread check; diagnostics only, never seeding."
                     % (
                         gcode_delta, self.max_deviation,
                         rejected_count, "yes" if trimmed else "no",
