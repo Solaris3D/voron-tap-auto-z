@@ -1,0 +1,1076 @@
+{
+ "Bambu_nozzle_test_1_55C.txt": {
+  "runs": [
+   {
+    "steps": [
+     {
+      "temp": 150.0,
+      "is_return": false,
+      "t_min": 0.0,
+      "median": -0.16,
+      "sd": 0.002739,
+      "range": 0.0075,
+      "trimmed_range": 0.0
+     },
+     {
+      "temp": 200.0,
+      "is_return": false,
+      "t_min": 3.1,
+      "median": -0.1475,
+      "sd": 0.00326,
+      "range": 0.0075,
+      "trimmed_range": 0.0025
+     },
+     {
+      "temp": 250.0,
+      "is_return": false,
+      "t_min": 6.3,
+      "median": -0.125,
+      "sd": 0.003062,
+      "range": 0.0075,
+      "trimmed_range": 0.0025
+     },
+     {
+      "temp": 300.0,
+      "is_return": false,
+      "t_min": 9.5,
+      "median": -0.0975,
+      "sd": 0.006755,
+      "range": 0.0175,
+      "trimmed_range": 0.0075
+     },
+     {
+      "temp": 150.0,
+      "is_return": true,
+      "t_min": 13.2,
+      "median": -0.17,
+      "sd": 0.002092,
+      "range": 0.005,
+      "trimmed_range": 0.0025
+     }
+    ],
+    "ols": {
+     "slope": 0.4677,
+     "intercept": -4.01,
+     "r2": 0.979261,
+     "max_resid": 4.5
+    },
+    "drift": {
+     "drift_mm": -0.01,
+     "drift_um": -10.0,
+     "duration_min": 13.2
+    },
+    "gates": {
+     "Fit sanity": "PASS",
+     "Step spread": "PASS",
+     "Monotonicity": "PASS",
+     "Drift": "PASS",
+     "R^2": "PASS",
+     "Slope": "PASS"
+    },
+    "verdict": "ACCEPT",
+    "coeff": 0.000468
+   },
+   {
+    "steps": [
+     {
+      "temp": 150.0,
+      "is_return": false,
+      "t_min": 0.0,
+      "median": 0.035,
+      "sd": 0.002236,
+      "range": 0.005,
+      "trimmed_range": 0.0025
+     },
+     {
+      "temp": 200.0,
+      "is_return": false,
+      "t_min": 3.1,
+      "median": 0.06,
+      "sd": 0.001118,
+      "range": 0.0025,
+      "trimmed_range": 0.0
+     },
+     {
+      "temp": 250.0,
+      "is_return": false,
+      "t_min": 6.2,
+      "median": 0.08,
+      "sd": 0.00285,
+      "range": 0.0075,
+      "trimmed_range": 0.0025
+     },
+     {
+      "temp": 300.0,
+      "is_return": false,
+      "t_min": 9.4,
+      "median": 0.01,
+      "sd": 0.011779,
+      "range": 0.03,
+      "trimmed_range": 0.0125
+     },
+     {
+      "temp": 150.0,
+      "is_return": true,
+      "t_min": 13.2,
+      "median": -0.075,
+      "sd": 0.001118,
+      "range": 0.0025,
+      "trimmed_range": 0.0
+     }
+    ],
+    "ols": {
+     "slope": 0.4141,
+     "intercept": 19.32,
+     "r2": 0.454386,
+     "max_resid": 36.21
+    },
+    "drift": {
+     "drift_mm": -0.11,
+     "drift_um": -110.0,
+     "duration_min": 13.2
+    },
+    "gates": {
+     "Fit sanity": "PASS",
+     "Step spread": "PASS",
+     "Monotonicity": "FAIL",
+     "Drift": "FAIL",
+     "R^2": "FAIL",
+     "Slope": "PASS"
+    },
+    "verdict": "DO NOT USE",
+    "coeff": 0.000414
+   }
+  ],
+  "summaries": [
+   {
+    "step": 5,
+    "temp": 150.0,
+    "median": -0.17,
+    "mean": -0.1695,
+    "sd": 0.002092,
+    "range": 0.005,
+    "trimmed_range": 0.0025,
+    "samples": [
+     -0.1725,
+     -0.17,
+     -0.17,
+     -0.1675,
+     -0.1675
+    ]
+   },
+   {
+    "step": 4,
+    "temp": 300.0,
+    "median": -0.0975,
+    "mean": -0.0965,
+    "sd": 0.006755,
+    "range": 0.0175,
+    "trimmed_range": 0.0075,
+    "samples": [
+     -0.0975,
+     -0.0875,
+     -0.0925,
+     -0.1,
+     -0.105
+    ]
+   },
+   {
+    "step": 3,
+    "temp": 250.0,
+    "median": -0.125,
+    "mean": -0.125,
+    "sd": 0.003062,
+    "range": 0.0075,
+    "trimmed_range": 0.0025,
+    "samples": [
+     -0.1275,
+     -0.125,
+     -0.1275,
+     -0.12,
+     -0.125
+    ]
+   },
+   {
+    "step": 2,
+    "temp": 200.0,
+    "median": -0.1475,
+    "mean": -0.1495,
+    "sd": 0.00326,
+    "range": 0.0075,
+    "trimmed_range": 0.0025,
+    "samples": [
+     -0.1475,
+     -0.15,
+     -0.1475,
+     -0.1475,
+     -0.155
+    ]
+   },
+   {
+    "step": 1,
+    "temp": 150.0,
+    "median": -0.16,
+    "mean": -0.1595,
+    "sd": 0.002739,
+    "range": 0.0075,
+    "trimmed_range": 0.0,
+    "samples": [
+     -0.16,
+     -0.1625,
+     -0.16,
+     -0.16,
+     -0.155
+    ]
+   },
+   {
+    "step": 5,
+    "temp": 150.0,
+    "median": -0.075,
+    "mean": -0.0745,
+    "sd": 0.001118,
+    "range": 0.0025,
+    "trimmed_range": 0.0,
+    "samples": [
+     -0.075,
+     -0.075,
+     -0.075,
+     -0.075,
+     -0.0725
+    ]
+   },
+   {
+    "step": 4,
+    "temp": 300.0,
+    "median": 0.01,
+    "mean": 0.0055,
+    "sd": 0.011779,
+    "range": 0.03,
+    "trimmed_range": 0.0125,
+    "samples": [
+     0.01,
+     0.02,
+     0.01,
+     -0.0025,
+     -0.01
+    ]
+   },
+   {
+    "step": 3,
+    "temp": 250.0,
+    "median": 0.08,
+    "mean": 0.081,
+    "sd": 0.00285,
+    "range": 0.0075,
+    "trimmed_range": 0.0025,
+    "samples": [
+     0.08,
+     0.0775,
+     0.08,
+     0.0825,
+     0.085
+    ]
+   },
+   {
+    "step": 2,
+    "temp": 200.0,
+    "median": 0.06,
+    "mean": 0.0605,
+    "sd": 0.001118,
+    "range": 0.0025,
+    "trimmed_range": 0.0,
+    "samples": [
+     0.06,
+     0.06,
+     0.06,
+     0.06,
+     0.0625
+    ]
+   },
+   {
+    "step": 1,
+    "temp": 150.0,
+    "median": 0.035,
+    "mean": 0.0365,
+    "sd": 0.002236,
+    "range": 0.005,
+    "trimmed_range": 0.0025,
+    "samples": [
+     0.035,
+     0.035,
+     0.035,
+     0.0375,
+     0.04
+    ]
+   }
+  ]
+ },
+ "Bambu_nozzle_test_2_55C.txt": {
+  "runs": [
+   {
+    "steps": [
+     {
+      "temp": 150.0,
+      "is_return": false,
+      "t_min": 0.0,
+      "median": -0.095,
+      "sd": 0.003062,
+      "range": 0.0075,
+      "trimmed_range": 0.0025
+     },
+     {
+      "temp": 200.0,
+      "is_return": false,
+      "t_min": 3.1,
+      "median": -0.0825,
+      "sd": 0.003062,
+      "range": 0.0075,
+      "trimmed_range": 0.0025
+     },
+     {
+      "temp": 250.0,
+      "is_return": false,
+      "t_min": 6.2,
+      "median": -0.0575,
+      "sd": 0.014642,
+      "range": 0.035,
+      "trimmed_range": 0.0025
+     },
+     {
+      "temp": 300.0,
+      "is_return": false,
+      "t_min": 9.4,
+      "median": -0.0325,
+      "sd": 0.00326,
+      "range": 0.0075,
+      "trimmed_range": 0.005
+     },
+     {
+      "temp": 150.0,
+      "is_return": true,
+      "t_min": 13.1,
+      "median": -0.1025,
+      "sd": 0.003791,
+      "range": 0.01,
+      "trimmed_range": 0.0
+     }
+    ],
+    "ols": {
+     "slope": 0.4607,
+     "intercept": -3.76,
+     "r2": 0.982589,
+     "max_resid": 5.01
+    },
+    "drift": {
+     "drift_mm": -0.0075,
+     "drift_um": -7.5,
+     "duration_min": 13.1
+    },
+    "gates": {
+     "Fit sanity": "PASS",
+     "Step spread": "PASS",
+     "Monotonicity": "PASS",
+     "Drift": "PASS",
+     "R^2": "PASS",
+     "Slope": "PASS"
+    },
+    "verdict": "ACCEPT",
+    "coeff": 0.000461
+   }
+  ],
+  "summaries": [
+   {
+    "step": 5,
+    "temp": 150.0,
+    "median": -0.1025,
+    "mean": -0.1015,
+    "sd": 0.003791,
+    "range": 0.01,
+    "trimmed_range": 0.0,
+    "samples": [
+     -0.1025,
+     -0.105,
+     -0.1025,
+     -0.1025,
+     -0.095
+    ]
+   },
+   {
+    "step": 4,
+    "temp": 300.0,
+    "median": -0.0325,
+    "mean": -0.032,
+    "sd": 0.00326,
+    "range": 0.0075,
+    "trimmed_range": 0.005,
+    "samples": [
+     -0.0275,
+     -0.0325,
+     -0.03,
+     -0.035,
+     -0.035
+    ]
+   },
+   {
+    "step": 3,
+    "temp": 250.0,
+    "median": -0.0575,
+    "mean": -0.051,
+    "sd": 0.014642,
+    "range": 0.035,
+    "trimmed_range": 0.0025,
+    "samples": [
+     -0.025,
+     -0.0575,
+     -0.055,
+     -0.0575,
+     -0.06
+    ]
+   },
+   {
+    "step": 2,
+    "temp": 200.0,
+    "median": -0.0825,
+    "mean": -0.0825,
+    "sd": 0.003062,
+    "range": 0.0075,
+    "trimmed_range": 0.0025,
+    "samples": [
+     -0.0825,
+     -0.08,
+     -0.08,
+     -0.0825,
+     -0.0875
+    ]
+   },
+   {
+    "step": 1,
+    "temp": 150.0,
+    "median": -0.095,
+    "mean": -0.095,
+    "sd": 0.003062,
+    "range": 0.0075,
+    "trimmed_range": 0.0025,
+    "samples": [
+     -0.0975,
+     -0.095,
+     -0.0975,
+     -0.095,
+     -0.09
+    ]
+   }
+  ]
+ },
+ "Bambu_nozzle_test_3_300s_55C.txt": {
+  "runs": [
+   {
+    "steps": [
+     {
+      "temp": 150.0,
+      "is_return": false,
+      "t_min": 0.0,
+      "median": 0.005,
+      "sd": 0.001768,
+      "range": 0.005,
+      "trimmed_range": 0.0
+     },
+     {
+      "temp": 200.0,
+      "is_return": false,
+      "t_min": 6.1,
+      "median": 0.0225,
+      "sd": 0.005184,
+      "range": 0.0125,
+      "trimmed_range": 0.0075
+     },
+     {
+      "temp": 250.0,
+      "is_return": false,
+      "t_min": 12.3,
+      "median": 0.055,
+      "sd": 0.004809,
+      "range": 0.0125,
+      "trimmed_range": 0.005
+     },
+     {
+      "temp": 300.0,
+      "is_return": false,
+      "t_min": 18.4,
+      "median": 0.065,
+      "sd": 0.002236,
+      "range": 0.005,
+      "trimmed_range": 0.0025
+     },
+     {
+      "temp": 150.0,
+      "is_return": true,
+      "t_min": 25.2,
+      "median": 0.005,
+      "sd": 0.015042,
+      "range": 0.035,
+      "trimmed_range": 0.015
+     }
+    ],
+    "ols": {
+     "slope": 0.425,
+     "intercept": 0.0,
+     "r2": 0.963976,
+     "max_resid": 7.5
+    },
+    "drift": {
+     "drift_mm": 0.0,
+     "drift_um": 0.0,
+     "duration_min": 25.2
+    },
+    "gates": {
+     "Fit sanity": "PASS",
+     "Step spread": "PASS",
+     "Monotonicity": "PASS",
+     "Drift": "PASS",
+     "R^2": "PASS",
+     "Slope": "PASS"
+    },
+    "verdict": "ACCEPT",
+    "coeff": 0.000425
+   },
+   {
+    "steps": [
+     {
+      "temp": 150.0,
+      "is_return": false,
+      "t_min": 0.0,
+      "median": -0.09,
+      "sd": 0.002236,
+      "range": 0.005,
+      "trimmed_range": 0.0
+     },
+     {
+      "temp": 200.0,
+      "is_return": false,
+      "t_min": 6.1,
+      "median": -0.0725,
+      "sd": 0.00326,
+      "range": 0.0075,
+      "trimmed_range": 0.005
+     },
+     {
+      "temp": 250.0,
+      "is_return": false,
+      "t_min": 12.3,
+      "median": -0.0525,
+      "sd": 0.004677,
+      "range": 0.0125,
+      "trimmed_range": 0.0025
+     },
+     {
+      "temp": 300.0,
+      "is_return": false,
+      "t_min": 18.5,
+      "median": -0.0275,
+      "sd": 0.001768,
+      "range": 0.005,
+      "trimmed_range": 0.0
+     },
+     {
+      "temp": 150.0,
+      "is_return": true,
+      "t_min": 25.2,
+      "median": -0.075,
+      "sd": 0.005303,
+      "range": 0.0125,
+      "trimmed_range": 0.0075
+     }
+    ],
+    "ols": {
+     "slope": 0.3419,
+     "intercept": -1.75,
+     "r2": 0.990308,
+     "max_resid": 2.24
+    },
+    "drift": {
+     "drift_mm": 0.015,
+     "drift_um": 15.0,
+     "duration_min": 25.2
+    },
+    "gates": {
+     "Fit sanity": "PASS",
+     "Step spread": "PASS",
+     "Monotonicity": "PASS",
+     "Drift": "FAIL",
+     "R^2": "PASS",
+     "Slope": "PASS"
+    },
+    "verdict": "DO NOT USE",
+    "coeff": 0.000342
+   }
+  ],
+  "summaries": [
+   {
+    "step": 5,
+    "temp": 150.0,
+    "median": 0.005,
+    "mean": 0.013,
+    "sd": 0.015042,
+    "range": 0.035,
+    "trimmed_range": 0.015,
+    "samples": [
+     0.0025,
+     0.0025,
+     0.005,
+     0.0175,
+     0.0375
+    ]
+   },
+   {
+    "step": 4,
+    "temp": 300.0,
+    "median": 0.065,
+    "mean": 0.0635,
+    "sd": 0.002236,
+    "range": 0.005,
+    "trimmed_range": 0.0025,
+    "samples": [
+     0.065,
+     0.065,
+     0.0625,
+     0.065,
+     0.06
+    ]
+   },
+   {
+    "step": 3,
+    "temp": 250.0,
+    "median": 0.055,
+    "mean": 0.0545,
+    "sd": 0.004809,
+    "range": 0.0125,
+    "trimmed_range": 0.005,
+    "samples": [
+     0.06,
+     0.0575,
+     0.055,
+     0.0525,
+     0.0475
+    ]
+   },
+   {
+    "step": 2,
+    "temp": 200.0,
+    "median": 0.0225,
+    "mean": 0.0235,
+    "sd": 0.005184,
+    "range": 0.0125,
+    "trimmed_range": 0.0075,
+    "samples": [
+     0.03,
+     0.0275,
+     0.0225,
+     0.02,
+     0.0175
+    ]
+   },
+   {
+    "step": 1,
+    "temp": 150.0,
+    "median": 0.005,
+    "mean": 0.005,
+    "sd": 0.001768,
+    "range": 0.005,
+    "trimmed_range": 0.0,
+    "samples": [
+     0.0025,
+     0.005,
+     0.005,
+     0.005,
+     0.0075
+    ]
+   },
+   {
+    "step": 5,
+    "temp": 150.0,
+    "median": -0.075,
+    "mean": -0.075,
+    "sd": 0.005303,
+    "range": 0.0125,
+    "trimmed_range": 0.0075,
+    "samples": [
+     -0.0675,
+     -0.075,
+     -0.08,
+     -0.08,
+     -0.0725
+    ]
+   },
+   {
+    "step": 4,
+    "temp": 300.0,
+    "median": -0.0275,
+    "mean": -0.0275,
+    "sd": 0.001768,
+    "range": 0.005,
+    "trimmed_range": 0.0,
+    "samples": [
+     -0.03,
+     -0.0275,
+     -0.0275,
+     -0.0275,
+     -0.025
+    ]
+   },
+   {
+    "step": 3,
+    "temp": 250.0,
+    "median": -0.0525,
+    "mean": -0.0525,
+    "sd": 0.004677,
+    "range": 0.0125,
+    "trimmed_range": 0.0025,
+    "samples": [
+     -0.045,
+     -0.0525,
+     -0.055,
+     -0.0525,
+     -0.0575
+    ]
+   },
+   {
+    "step": 2,
+    "temp": 200.0,
+    "median": -0.0725,
+    "mean": -0.073,
+    "sd": 0.00326,
+    "range": 0.0075,
+    "trimmed_range": 0.005,
+    "samples": [
+     -0.075,
+     -0.07,
+     -0.07,
+     -0.0725,
+     -0.0775
+    ]
+   },
+   {
+    "step": 1,
+    "temp": 150.0,
+    "median": -0.09,
+    "mean": -0.089,
+    "sd": 0.002236,
+    "range": 0.005,
+    "trimmed_range": 0.0,
+    "samples": [
+     -0.09,
+     -0.09,
+     -0.09,
+     -0.09,
+     -0.085
+    ]
+   }
+  ]
+ },
+ "Bambu_nozzle_test_4_Cold_Bed_Cold_Chamber_120s_300s.txt": {
+  "runs": [
+   {
+    "steps": [
+     {
+      "temp": 150.0,
+      "is_return": false,
+      "t_min": 0.0,
+      "median": 0.0,
+      "sd": 0.002092,
+      "range": 0.005,
+      "trimmed_range": 0.0025
+     },
+     {
+      "temp": 200.0,
+      "is_return": false,
+      "t_min": 6.1,
+      "median": 0.0225,
+      "sd": 0.001118,
+      "range": 0.0025,
+      "trimmed_range": 0.0
+     },
+     {
+      "temp": 250.0,
+      "is_return": false,
+      "t_min": 12.2,
+      "median": 0.045,
+      "sd": 0.001118,
+      "range": 0.0025,
+      "trimmed_range": 0.0
+     },
+     {
+      "temp": 300.0,
+      "is_return": false,
+      "t_min": 18.4,
+      "median": 0.06,
+      "sd": 0.004108,
+      "range": 0.01,
+      "trimmed_range": 0.005
+     },
+     {
+      "temp": 150.0,
+      "is_return": true,
+      "t_min": 24.9,
+      "median": 0.0025,
+      "sd": 0.001118,
+      "range": 0.0025,
+      "trimmed_range": 0.0
+     }
+    ],
+    "ols": {
+     "slope": 0.3927,
+     "intercept": 1.5,
+     "r2": 0.991309,
+     "max_resid": 3.0
+    },
+    "drift": {
+     "drift_mm": 0.0025,
+     "drift_um": 2.5,
+     "duration_min": 24.9
+    },
+    "gates": {
+     "Fit sanity": "PASS",
+     "Step spread": "PASS",
+     "Monotonicity": "PASS",
+     "Drift": "PASS",
+     "R^2": "PASS",
+     "Slope": "PASS"
+    },
+    "verdict": "ACCEPT",
+    "coeff": 0.000393
+   },
+   {
+    "steps": [
+     {
+      "temp": 150.0,
+      "is_return": false,
+      "t_min": 0.0,
+      "median": -0.0025,
+      "sd": 0.001369,
+      "range": 0.0025,
+      "trimmed_range": 0.0025
+     },
+     {
+      "temp": 200.0,
+      "is_return": false,
+      "t_min": 3.1,
+      "median": 0.02,
+      "sd": 0.001118,
+      "range": 0.0025,
+      "trimmed_range": 0.0
+     },
+     {
+      "temp": 250.0,
+      "is_return": false,
+      "t_min": 6.2,
+      "median": -0.0825,
+      "sd": 0.020125,
+      "range": 0.045,
+      "trimmed_range": 0.0
+     },
+     {
+      "temp": 300.0,
+      "is_return": false,
+      "t_min": 9.4,
+      "median": -0.0625,
+      "sd": 0.026398,
+      "range": 0.0625,
+      "trimmed_range": 0.0175
+     },
+     {
+      "temp": 150.0,
+      "is_return": true,
+      "t_min": 12.9,
+      "median": -0.1075,
+      "sd": 0.019203,
+      "range": 0.045,
+      "trimmed_range": 0.0275
+     }
+    ],
+    "ols": {
+     "slope": -0.0546,
+     "intercept": 12.74,
+     "r2": 0.012053,
+     "max_resid": 37.45
+    },
+    "drift": {
+     "drift_mm": -0.105,
+     "drift_um": -105.0,
+     "duration_min": 12.9
+    },
+    "gates": {
+     "Fit sanity": "FAIL",
+     "Step spread": "FAIL",
+     "Monotonicity": "FAIL",
+     "Drift": "FAIL",
+     "R^2": "FAIL",
+     "Slope": "FAIL"
+    },
+    "verdict": "DO NOT USE",
+    "coeff": -5.5e-05
+   }
+  ],
+  "summaries": [
+   {
+    "step": 5,
+    "temp": 150.0,
+    "median": 0.0025,
+    "mean": 0.003,
+    "sd": 0.001118,
+    "range": 0.0025,
+    "trimmed_range": 0.0,
+    "samples": [
+     0.0025,
+     0.0025,
+     0.0025,
+     0.0025,
+     0.005
+    ]
+   },
+   {
+    "step": 4,
+    "temp": 300.0,
+    "median": 0.06,
+    "mean": 0.058,
+    "sd": 0.004108,
+    "range": 0.01,
+    "trimmed_range": 0.005,
+    "samples": [
+     0.0625,
+     0.06,
+     0.06,
+     0.055,
+     0.0525
+    ]
+   },
+   {
+    "step": 3,
+    "temp": 250.0,
+    "median": 0.045,
+    "mean": 0.0455,
+    "sd": 0.001118,
+    "range": 0.0025,
+    "trimmed_range": 0.0,
+    "samples": [
+     0.045,
+     0.045,
+     0.045,
+     0.045,
+     0.0475
+    ]
+   },
+   {
+    "step": 2,
+    "temp": 200.0,
+    "median": 0.0225,
+    "mean": 0.023,
+    "sd": 0.001118,
+    "range": 0.0025,
+    "trimmed_range": 0.0,
+    "samples": [
+     0.0225,
+     0.0225,
+     0.0225,
+     0.0225,
+     0.025
+    ]
+   },
+   {
+    "step": 1,
+    "temp": 150.0,
+    "median": 0.0,
+    "mean": -0.0005,
+    "sd": 0.002092,
+    "range": 0.005,
+    "trimmed_range": 0.0025,
+    "samples": [
+     -0.0025,
+     0.0,
+     -0.0025,
+     0.0,
+     0.0025
+    ]
+   },
+   {
+    "step": 5,
+    "temp": 150.0,
+    "median": -0.1075,
+    "mean": -0.105,
+    "sd": 0.019203,
+    "range": 0.045,
+    "trimmed_range": 0.0275,
+    "samples": [
+     -0.0775,
+     -0.095,
+     -0.1075,
+     -0.1225,
+     -0.1225
+    ]
+   },
+   {
+    "step": 4,
+    "temp": 300.0,
+    "median": -0.0625,
+    "mean": -0.0475,
+    "sd": 0.026398,
+    "range": 0.0625,
+    "trimmed_range": 0.0175,
+    "samples": [
+     -0.0025,
+     -0.045,
+     -0.0625,
+     -0.065,
+     -0.0625
+    ]
+   },
+   {
+    "step": 3,
+    "temp": 250.0,
+    "median": -0.0825,
+    "mean": -0.0735,
+    "sd": 0.020125,
+    "range": 0.045,
+    "trimmed_range": 0.0,
+    "samples": [
+     -0.0375,
+     -0.0825,
+     -0.0825,
+     -0.0825,
+     -0.0825
+    ]
+   },
+   {
+    "step": 2,
+    "temp": 200.0,
+    "median": 0.02,
+    "mean": 0.0205,
+    "sd": 0.001118,
+    "range": 0.0025,
+    "trimmed_range": 0.0,
+    "samples": [
+     0.02,
+     0.0225,
+     0.02,
+     0.02,
+     0.02
+    ]
+   },
+   {
+    "step": 1,
+    "temp": 150.0,
+    "median": -0.0025,
+    "mean": -0.0035,
+    "sd": 0.001369,
+    "range": 0.0025,
+    "trimmed_range": 0.0025,
+    "samples": [
+     -0.005,
+     -0.0025,
+     -0.005,
+     -0.0025,
+     -0.0025
+    ]
+   }
+  ]
+ }
+}
