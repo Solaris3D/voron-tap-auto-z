@@ -37,6 +37,7 @@ DST_PY="${KLIPPER_DIR}/klippy/extras/vtap_auto_z.py"
 DST_PY2="${KLIPPER_DIR}/klippy/extras/tap_thermal_ladder.py"
 DST_CFG2="${CONFIG_DIR}/vtap_auto_z_macros.cfg"
 DST_CFG="${CONFIG_DIR}/vtap_auto_z.cfg"
+REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
 echo "=== voron-tap-auto-z Uninstaller ==="
 
@@ -91,4 +92,5 @@ Remember to remove:
   - [include vtap_auto_z.cfg] and [include vtap_auto_z_macros.cfg] from printer.cfg
   - AUTO_Z_OFFSET calls from your PRINT_START macro
   - [update_manager voron_vtap_auto_z] from moonraker.conf (if added)
+  - the clone itself, if you want it gone:  rm -rf "${REPO_DIR}"
 EOF
