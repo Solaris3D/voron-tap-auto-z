@@ -407,6 +407,33 @@ class TapThermalLadder:
                     probe, toolhead, samples, probe_speed
                 )
 
+                # Re-verify AFTER sampling. The pre-probe check cannot
+                # see an activate_gcode that fires only once probing
+                # starts: the stock Voron Tap cap waits at 150 C inside
+                # the first probe of the step and holds the nozzle
+                # there for the remaining samples, so a step can pass
+                # the pre-probe check and still be measured at 150 C.
+                # If the nozzle is no longer at the step temperature,
+                # this step's samples were taken at the wrong
+                # temperature — abort rather than fit them.
+                actual_after = self._get_extruder_temp(
+                    toolhead, reactor.monotonic()
+                )
+                if actual_after is None or abs(actual_after - target_c) > 10.0:
+                    raise gcmd.error(
+                        "TAP_THERMAL_LADDER aborted at step %d/%d: nozzle "
+                        "is at %s C after sampling, expected %.0f C "
+                        "+/-10 C — it was moved off the step temperature "
+                        "DURING probing. Check [probe] activate_gcode: "
+                        "the stock Voron Tap pattern caps probing "
+                        "temperature (waits at 150 C inside the first "
+                        "probe) and must be commented out for the ladder."
+                        % (idx + 1, len(temps),
+                           "an unreadable temperature"
+                           if actual_after is None else "%.1f" % actual_after,
+                           target_c)
+                    )
+
                 toolhead.manual_move([None, None, self.park_z], self.lift_speed)
                 toolhead.wait_moves()
 
