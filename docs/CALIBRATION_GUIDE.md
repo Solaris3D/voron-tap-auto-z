@@ -49,15 +49,16 @@ G1 X150 Y150 Z0.09 F1500
 
 ## 3. Measuring Your Hotend's `thermal_expansion_coeff`
 
-Nozzle-to-heatbreak expansion varies by hotend geometry (e.g., Bambu-style, Rapido, Dragon, Revo), so the shipped default — measured on the reference setup — may not be exact for yours. The included `CALIBRATE_TAP_THERMAL` macro (with the `tap_thermal_ladder.py` Klipper extra) measures your exact coefficient in ~30 minutes. This is optional: the shipped default is good enough for most users.
+Apparent hotend expansion varies by hotend geometry (e.g., Bambu-style, Rapido, Dragon, Revo), so the shipped default — measured on the reference setup — may not be exact for yours. The included `CALIBRATE_TAP_THERMAL` macro (with the `tap_thermal_ladder.py` Klipper extra) measures your exact coefficient in ~30 minutes. This is optional: the shipped default is good enough for most users.
 
 **What it does:** a bracketed `150 °C → 200 °C → 250 °C → 300 °C → 150 °C` ladder at bed centre, probing with Voron Tap's own optical switch, dwelling 5 minutes at each step. It corrects linear frame drift between the opening and closing `150 °C` anchors — $\Delta z_{\mathrm{expand}}(T) = z_{\mathrm{med}}(T) - \left[z_{150,\mathrm{start}} + f_T \cdot (z_{150,\mathrm{end}} - z_{150,\mathrm{start}})\right]$, where $f_T$ is the elapsed-time fraction of each measurement — then fits the slope $\alpha = \Delta z_{\mathrm{expand}} / (T - 150)$ in **mm/°C** by least squares, checks the result (next subsection), and prints the `thermal_expansion_coeff` line ready to paste.
 
 **To run it:**
 
 1. Filament **unloaded**, nozzle wiped clean, **bare spring steel or glass plate** fitted — the 300 °C step will damage PEI.
-2. Toolhead thermally settled: heat-soak bed and chamber (e.g., `110 °C` bed, `55 °C` chamber for 15–20 min), or hold the nozzle at 150 °C for 20–30 minutes. A toolhead that is still warming up ruins the run — see "Reading the result".
-3. Home (`G28`), then run `CALIBRATE_TAP_THERMAL` and read the safety checklist, then `CALIBRATE_TAP_THERMAL CONFIRM=1`. The macro always cools the hotend down and parks afterwards.
+2. **`[probe] activate_gcode` must not cap the nozzle temperature.** The stock Voron Tap pattern cools the nozzle toward 150 °C before probing; left active, every step above 150 °C is measured while the nozzle cools back down, and the fit is meaningless. Comment the temperature cap out for the ladder (the ladder also checks the live nozzle temperature at each step and aborts if it is not within 10 °C of the step target).
+3. Toolhead thermally settled: heat-soak bed and chamber (e.g., `110 °C` bed, `55 °C` chamber for 15–20 min), or hold the nozzle at 150 °C for 20–30 minutes. A toolhead that is still warming up ruins the run — see "Reading the result".
+4. Home (`G28`), then run `CALIBRATE_TAP_THERMAL` and read the safety checklist, then `CALIBRATE_TAP_THERMAL CONFIRM=1`. The macro always cools the hotend down and parks afterwards.
 
 > **Tip:** If you prefer zero temperature modeling, set `thermal_expansion_coeff: 0.0` in the `[vtap_auto_z]` section of your config. The shipped config sets `0.000279`; `0.0` is only the module's fallback when the line is omitted entirely.
 
@@ -65,14 +66,16 @@ Nozzle-to-heatbreak expansion varies by hotend geometry (e.g., Bambu-style, Rapi
 
 The ladder's job is to produce ONE number: your hotend's `thermal_expansion_coeff`, in **mm/°C** — how much the nozzle effectively lengthens for each degree the print temperature sits above the probing temperature. At print time the module applies `coeff × (T_print − T_probe)` as extra Z lift, so a wrong coefficient is worse than none: it shifts every first layer by that error, every print.
 
-The macro therefore checks its own run before offering a value. Its result block prints four gates, each with the measured value and the limit:
+The macro therefore checks its own run before offering a value. Its result block prints six gates, each with the measured value and the limit:
 
 - **Slope check** — the fitted slope must be positive; expansion lengthens the hotend, it does not shorten it.
 - **R² check** — R² ≥ 0.90; the points must actually fit a line.
 - **Drift check** — the opening-to-closing 150 °C drift must be ≤ 25% of the fitted 150→300 °C lift. Drift larger than that means the run mostly measured the machine warming up, not the hotend expanding.
 - **Monotonicity check** — after drift correction, each hotter step must read at least as high as the one before (5 µm tolerance).
+- **Step spread check** — at each step, the probes' trimmed range (single highest and lowest sample dropped, with 5+ samples) must stay within `max_step_spread` (0.025 mm in the shipped config; 0 disables the gate). A step whose probes scatter is not measuring expansion, whatever the fit says.
+- **Fit sanity check** — the fit needs at least 3 distinct step temperatures (a 2-point fit has R² = 1 by construction) and a physically plausible slope (≤ 1.0 µm/°C; the reference hotend measures 0.279 µm/°C).
 
-**If all four pass**, the macro prints `RESULT: ACCEPT` and the line to copy into `vtap_auto_z.cfg` under `[vtap_auto_z]`, exactly as printed:
+**If all six pass**, the macro prints `RESULT: ACCEPT` and the line to copy into `vtap_auto_z.cfg` under `[vtap_auto_z]`, exactly as printed:
 
 ```
 thermal_expansion_coeff: 0.000279

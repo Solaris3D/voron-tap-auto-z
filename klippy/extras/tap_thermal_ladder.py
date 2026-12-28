@@ -1,5 +1,6 @@
 # voron-tap-auto-z: Automated bracketed hotend thermal-expansion ladder
-# Measures linear nozzle-to-heatbreak expansion (mm/deg C) for [vtap_auto_z].
+# Measures the hotend's apparent linear thermal expansion (system-level,
+# mm/deg C) for [vtap_auto_z].
 #
 # Copyright (C) 2026 DavM
 # Distributed under the terms of the GNU GPLv3 license.
@@ -102,6 +103,7 @@ def analyze_ladder_records(records):
             'sd': r.get('sd', 0.0),
             'range': r.get('range', 0.0),
             'trimmed_range': r.get('trimmed_range', r.get('range', 0.0)),
+            'samples': r.get('samples', []),
             'base_z': base_z,
             'corr_um': corr_um,
             'is_return': (idx == len(records) - 1),
@@ -150,6 +152,7 @@ class TapThermalLadder:
         self.last_slope_um_c = None
         self.last_drift_mm = None
         self.last_r2 = None
+        self.last_verdict = None
 
         self.gcode.register_command(
             'TAP_THERMAL_LADDER_RUN',
@@ -163,6 +166,7 @@ class TapThermalLadder:
             'last_slope_um_c': self.last_slope_um_c,
             'last_drift_mm': self.last_drift_mm,
             'last_r2': self.last_r2,
+            'last_verdict': self.last_verdict,
         }
 
     def _run_probe_samples(self, probe, toolhead, n_samples, probe_speed):
@@ -209,6 +213,29 @@ class TapThermalLadder:
                     mcu_probe.multi_probe_end()
         return z_vals
 
+    def _get_active_extruder(self, toolhead):
+        extruder = None
+        if hasattr(toolhead, 'get_extruder'):
+            try:
+                extruder = toolhead.get_extruder()
+            except Exception:
+                extruder = None
+        if extruder is None:
+            extruder = self.printer.lookup_object('extruder', None)
+        return extruder
+
+    def _get_extruder_temp(self, toolhead, curtime):
+        extruder = self._get_active_extruder(toolhead)
+        if extruder is None:
+            return None
+        try:
+            st = extruder.get_status(curtime)
+            if isinstance(st, dict) and 'temperature' in st:
+                return float(st['temperature'])
+        except Exception:
+            pass
+        return None
+
     def cmd_TAP_THERMAL_LADDER_RUN(self, gcmd):
         confirm = gcmd.get_int('CONFIRM', 0)
         if confirm != 1:
@@ -223,7 +250,7 @@ class TapThermalLadder:
         probe_x = gcmd.get_float('X', self.probe_x)
         probe_y = gcmd.get_float('Y', self.probe_y)
         probe_speed = gcmd.get_float('PROBE_SPEED', None, above=1.0)
-        end_temp = gcmd.get_float('END_TEMP', 0.0, minval=0.0)
+        end_temp = gcmd.get_float('END_TEMP', 0.0, minval=0.0, maxval=200.0)
 
         temps_raw = gcmd.get('TEMPS', '150,200,250,300,150')
         try:
@@ -236,9 +263,26 @@ class TapThermalLadder:
                 "TEMPS must start and end at the same anchor temperature "
                 "(e.g., 150,200,250,300,150)."
             )
+        if len(set(temps[:-1])) < 3:
+            raise gcmd.error(
+                "TEMPS must contain at least 3 distinct step temperatures "
+                "before the closing anchor (e.g., 150,200,250,300,150); "
+                "a 2-point fit is exact by construction and proves nothing."
+            )
 
-        # Enforce extruder max_temp headroom (5 C margin against PID overshoot)
-        extruder = self.printer.lookup_object('extruder')
+        # A new run supersedes the previous one: clear exposed status so
+        # a rejected or aborted run never leaves a stale coefficient
+        # queryable as if it were current.
+        self.last_coeff = None
+        self.last_slope_um_c = None
+        self.last_drift_mm = None
+        self.last_r2 = None
+        self.last_verdict = None
+
+        # Enforce extruder max_temp headroom (5 C margin against PID
+        # overshoot), against the ACTIVE extruder on toolchangers.
+        toolhead = self.printer.lookup_object('toolhead')
+        extruder = self._get_active_extruder(toolhead)
         max_ext_temp = getattr(extruder.get_heater(), 'max_temp', 300.0)
         if max(temps) > (max_ext_temp - 5.0):
             raise gcmd.error(
@@ -248,7 +292,6 @@ class TapThermalLadder:
                 % (max(temps), max_ext_temp)
             )
 
-        toolhead = self.printer.lookup_object('toolhead')
         reactor = self.printer.get_reactor()
         kin_status = toolhead.get_kinematics().get_status(reactor.monotonic())
         if ('x' not in kin_status['homed_axes']
@@ -293,6 +336,27 @@ class TapThermalLadder:
                 toolhead.manual_move([None, None, 10.0], self.lift_speed)
                 toolhead.wait_moves()
 
+                # Verify the nozzle is actually at the step temperature
+                # before probing. A [probe] activate_gcode that caps
+                # probing temperature (the stock Voron Tap pattern cools
+                # toward 150 C) would otherwise measure every hot step
+                # on a cooling nozzle and silently corrupt the fit.
+                actual_c = self._get_extruder_temp(
+                    toolhead, reactor.monotonic()
+                )
+                if actual_c is None or abs(actual_c - target_c) > 10.0:
+                    raise gcmd.error(
+                        "TAP_THERMAL_LADDER aborted at step %d/%d: nozzle "
+                        "is at %s C, expected %.0f C +/-10 C. Check "
+                        "[probe] activate_gcode: the stock Voron Tap "
+                        "pattern caps probing temperature and must be "
+                        "commented out for the ladder."
+                        % (idx + 1, len(temps),
+                           "an unreadable temperature"
+                           if actual_c is None else "%.1f" % actual_c,
+                           target_c)
+                    )
+
                 t_now = reactor.monotonic()
                 z_vals = self._run_probe_samples(
                     probe, toolhead, samples, probe_speed
@@ -314,6 +378,7 @@ class TapThermalLadder:
                     'sd': sd,
                     'range': rng,
                     'trimmed_range': trng,
+                    'samples': list(z_vals),
                 })
                 gcmd.respond_info(
                     "  [%d/%d] %.0f C: median=%.6f mm | mean=%.6f | "
@@ -321,7 +386,9 @@ class TapThermalLadder:
                     % (idx + 1, len(temps), target_c, med, avg, sd, rng, trng)
                 )
         finally:
-            # Always cool/restore hotend and lift nozzle — never stay at 300 C
+            # Always cool/restore the hotend and lift the nozzle — the
+            # ladder never leaves the nozzle at a step temperature
+            # (END_TEMP is capped at 200 C).
             try:
                 self.gcode.run_script_from_command("M104 S%.1f" % end_temp)
                 self.gcode.run_script_from_command(
@@ -335,12 +402,14 @@ class TapThermalLadder:
                 pass
 
         res = analyze_ladder_records(records)
+        accepted = self._print_report(gcmd, res)
+        # Status is published only after the verdict, and carries it: a
+        # rejected coefficient is never queryable as if it were current.
         self.last_coeff = res['coeff_mm_c']
         self.last_slope_um_c = res['slope_um_c']
         self.last_drift_mm = res['drift_mm']
         self.last_r2 = res['r2']
-
-        self._print_report(gcmd, res)
+        self.last_verdict = 'ACCEPT' if accepted else 'DO NOT USE'
 
     def _print_report(self, gcmd, res):
         gcmd.respond_info("================ TAP THERMAL LADDER RESULT ================")
@@ -397,7 +466,7 @@ class TapThermalLadder:
             drift_pct = (abs(res['drift_um']) / fitted_lift_um) * 100.0
             drift_ok = abs(res['drift_um']) <= (0.25 * fitted_lift_um)
             gcmd.respond_info(
-                "Drift check: %s (drift %+.1f um is %.0f%% of fitted lift "
+                "Drift check: %s (drift %+.1f um is %.1f%% of fitted lift "
                 "%.1f um; limit 25%%)"
                 % ("PASS" if drift_ok else "FAIL",
                    res['drift_um'], drift_pct, fitted_lift_um)
@@ -439,29 +508,69 @@ class TapThermalLadder:
 
         # (e) Within-step spread: worst per-step trimmed range must stay
         # within max_step_spread. Trimming makes the gate robust to a
-        # single late trigger; two or more dispersed probes still fail.
+        # single wild sample on either side; it does not catch every
+        # dispersion pattern (an opposite-side pair, a tight pair, or
+        # uniform smear can still pass), so a PASS here is necessary,
+        # not sufficient.
+        spread_skipped = False
         if self.max_step_spread > 0.0:
             worst = max(res['steps'], key=lambda s: s['trimmed_range'])
             spread_ok = worst['trimmed_range'] <= self.max_step_spread
+            n_worst = len(worst.get('samples', []))
+            metric = ("trimmed range" if n_worst >= 5
+                      else "range (no trimming below 5 samples)")
+            worst_lbl = "step %d, %.0f C%s" % (
+                worst['index'], worst['temp'],
+                " (return)" if worst['is_return'] else "")
             gcmd.respond_info(
-                "Step spread check: %s (worst trimmed range %.6f mm at "
-                "%.0f C, raw range %.6f mm; limit %.3f mm)"
+                "Step spread check: %s (worst %s %.6f mm at %s, raw "
+                "range %.6f mm; limit %.3f mm)"
                 % ("PASS" if spread_ok else "FAIL",
-                   worst['trimmed_range'], worst['temp'], worst['range'],
-                   self.max_step_spread)
+                   metric, worst['trimmed_range'], worst_lbl,
+                   worst['range'], self.max_step_spread)
             )
+            if not spread_ok and worst.get('samples'):
+                gcmd.respond_info(
+                    "  Worst-step samples (mm): %s"
+                    % ", ".join("%.6f" % v for v in worst['samples'])
+                )
         else:
             spread_ok = True
+            spread_skipped = True
             gcmd.respond_info(
                 "Step spread check: SKIPPED (max_step_spread = 0 "
                 "disables the gate)"
             )
 
+        # (f) Fit sanity: the fit needs at least 3 distinct step
+        # temperatures (a 2-point fit has R^2 = 1 by construction) and
+        # a physically plausible slope (hotend expansion is well under
+        # 1.0 um/C; the reference hotend measures 0.279 um/C).
+        n_distinct = len(set(
+            s['temp'] for s in res['steps'] if not s['is_return']
+        ))
+        fit_ok = n_distinct >= 3 and 0.0 < res['slope_um_c'] <= 1.0
+        gcmd.respond_info(
+            "Fit sanity check: %s (%d distinct step temperatures, "
+            "limit >= 3; slope %+.4f um/C, limit <= 1.000 um/C)"
+            % ("PASS" if fit_ok else "FAIL", n_distinct,
+               res['slope_um_c'])
+        )
+
         # Verdict
-        if slope_ok and r2_ok and drift_ok and mono_ok and spread_ok:
-            gcmd.respond_info(
-                "RESULT: ACCEPT — this coefficient is safe to use."
-            )
+        accepted = (slope_ok and r2_ok and drift_ok and mono_ok
+                    and spread_ok and fit_ok)
+        if accepted:
+            if spread_skipped:
+                gcmd.respond_info(
+                    "RESULT: ACCEPT — this coefficient is safe to use "
+                    "(spread gate disabled: within-step dispersion was "
+                    "not checked)."
+                )
+            else:
+                gcmd.respond_info(
+                    "RESULT: ACCEPT — this coefficient is safe to use."
+                )
             lift_270 = (270.0 - res['t_anchor']) * res['coeff_mm_c']
             gcmd.respond_info(
                 "Implied lift at 270 C (vs %.0f C): %+.4f mm (%+.1f um)"
@@ -498,6 +607,7 @@ class TapThermalLadder:
                     "trng values above and re-run."
                 )
         gcmd.respond_info("===========================================================")
+        return accepted
 
 
 def load_config(config):
