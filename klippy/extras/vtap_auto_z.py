@@ -551,6 +551,15 @@ class TapAutoZ:
         fail_on_error = gcmd.get_int('FAIL_ON_ERROR', 0) != 0
         debug_dump = gcmd.get_int('DEBUG_DUMP', 0) != 0
 
+        for _pname, _pval in (('SPEED', probe_speed),
+                              ('Z_ADJUST', z_adjust),
+                              ('SOAK', soak_secs),
+                              ('TARGET_TEMP', target_temp)):
+            if _pval is not None and not math.isfinite(_pval):
+                raise gcmd.error(
+                    "TAP_AUTO_Z: %s must be a finite number" % _pname
+                )
+
         # A new run supersedes the previous one: clear exposed status so
         # an aborted or failed run never leaves stale results queryable.
         self._reset_last_status()
@@ -624,6 +633,22 @@ class TapAutoZ:
             gcmd.respond_info(
                 "NOTICE: TAP_AUTO_Z: max_z_accel unavailable on kinematics; "
                 "using conservative fallback %.1f mm/s^2." % max_z_accel
+            )
+        max_z_velocity = getattr(kin, 'max_z_velocity', None)
+        if max_z_velocity is None or max_z_velocity <= 0.0:
+            gcmd.respond_info(
+                "NOTICE: TAP_AUTO_Z: max_z_velocity unavailable on "
+                "kinematics; cannot verify probe_speed against the "
+                "printer's Z velocity limit."
+            )
+        elif probe_speed > max_z_velocity:
+            raise gcmd.error(
+                "TAP_AUTO_Z: probe_speed %.1f mm/s exceeds this printer's "
+                "max_z_velocity %.1f mm/s. Klipper would cap the descent "
+                "while the travel calculation assumes the requested "
+                "speed, silently corrupting the offset. Lower probe_speed "
+                "(config or SPEED=) or raise max_z_velocity."
+                % (probe_speed, max_z_velocity)
             )
         _, _, configured_z_offset = probe.get_offsets()
 
@@ -709,8 +734,6 @@ class TapAutoZ:
                             % (actual_temp, self.max_probe_temp)
                         )
                         break
-                    measured_probe_temp = actual_temp
-
                     toolhead.wait_moves()
                     toolhead.dwell(0.10)
 
@@ -778,6 +801,7 @@ class TapAutoZ:
                 # Anchor directly to this pass's actual trigger Z (epos[2]) so any
                 # speed-dependent trigger shift between slow G28 Z and fast probing
                 # cancels out automatically.
+                res['probe_temp_actual'] = actual_temp
                 res['trig_z'] = epos[2]
                 res['z_bed_mach'] = epos[2] + res['travel_mm']
                 valid_results.append(res)
@@ -866,6 +890,16 @@ class TapAutoZ:
                     return
                 forced_guards.append("spread")
 
+        # Thermal reference temperature comes from the RETAINED passes
+        # only (the post-trim set when trimming happened): a rejected or
+        # trimmed-out pass must not set the temperature that the accepted
+        # z_bed values are compensated from.
+        _retained = ordered if trimmed else valid_results
+        _retained_temps = [r['probe_temp_actual'] for r in _retained
+                           if 'probe_temp_actual' in r]
+        measured_probe_temp = (_median(_retained_temps)
+                               if _retained_temps else None)
+
         # Speed/drift delta between this fast probe trigger and G28 Z reference
         probe_err = med_trig_z - configured_z_offset
 
@@ -924,6 +958,13 @@ class TapAutoZ:
                 )
 
         gcode_delta = med_z_bed + z_adjust + thermal_comp
+        if not math.isfinite(gcode_delta):
+            msg = (
+                "TAP_AUTO_Z: Computed delta is not finite. "
+                "Keeping configured offset."
+            )
+            self._abort_or_fallback(gcmd, msg, fail_on_error, apply_offset)
+            return
 
         # Enforce max_deviation BEFORE updating self.last_* so aborted runs
         # never pollute exposed status fields or leave stale live offsets.

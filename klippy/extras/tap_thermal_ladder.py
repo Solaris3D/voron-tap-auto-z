@@ -270,6 +270,15 @@ class TapThermalLadder:
                 "a 2-point fit is exact by construction and proves nothing."
             )
 
+        forward = temps[:-1]
+        if any(b <= a for a, b in zip(forward, forward[1:])):
+            raise gcmd.error(
+                "TEMPS steps must be strictly ascending before the "
+                "closing anchor (e.g., 150,200,250,300,150); the drift "
+                "correction and monotonicity check assume acquisition "
+                "in ascending temperature order."
+            )
+
         # A new run supersedes the previous one: clear exposed status so
         # a rejected or aborted run never leaves a stale coefficient
         # queryable as if it were current.
@@ -398,8 +407,12 @@ class TapThermalLadder:
                     "TAP_THERMAL_LADDER: Hotend safely set to %.0f C and "
                     "parked at Z=%.1f mm." % (end_temp, self.park_z)
                 )
-            except Exception:
-                pass
+            except Exception as err:
+                gcmd.respond_info(
+                    "WARNING: TAP_THERMAL_LADDER: cooldown/park cleanup "
+                    "failed (%s) — check the hotend state manually; it "
+                    "may still be at a step temperature." % err
+                )
 
         res = analyze_ladder_records(records)
         accepted = self._print_report(gcmd, res)
@@ -563,13 +576,14 @@ class TapThermalLadder:
         if accepted:
             if spread_skipped:
                 gcmd.respond_info(
-                    "RESULT: ACCEPT — this coefficient is safe to use "
-                    "(spread gate disabled: within-step dispersion was "
-                    "not checked)."
+                    "RESULT: ACCEPT — this coefficient passed the "
+                    "remaining checks (spread gate disabled: within-step "
+                    "dispersion was not checked)."
                 )
             else:
                 gcmd.respond_info(
-                    "RESULT: ACCEPT — this coefficient is safe to use."
+                    "RESULT: ACCEPT — this coefficient passed all six "
+                    "internal checks."
                 )
             lift_270 = (270.0 - res['t_anchor']) * res['coeff_mm_c']
             gcmd.respond_info(
