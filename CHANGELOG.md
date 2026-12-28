@@ -5,10 +5,13 @@ All notable changes to **voron-tap-auto-z** are documented in this file.
 ## [Unreleased]
 
 ### Changed (breaking)
+- Split the configuration in two. The macros (`AUTO_Z_OFFSET`, `CALIBRATE_TAP_THERMAL`) move out of `vtap_auto_z.cfg` into `config/vtap_auto_z_macros.cfg`, which `scripts/install.sh` now symlinks into the config directory — so a repo update (git pull / Moonraker) refreshes the macros and their safety checklists together with the extras, instead of stranding a copied macro file. `vtap_auto_z.cfg` is now settings-only (`[vtap_auto_z]` + `[tap_thermal_ladder]`) and is never overwritten. `probe_x` / `probe_y` in `[vtap_auto_z]` replace the `AUTO_Z_OFFSET` macro variables `variable_probe_x` / `variable_probe_y` (per-print override: `AUTO_Z_OFFSET X=... Y=...`).
+- Migration from the single-file config: replace your copied `vtap_auto_z.cfg` with the new settings-only file (carry your tuned values across, including moving `variable_probe_x` / `variable_probe_y` to `probe_x` / `probe_y`), delete any `[gcode_macro ...]` sections from your copy, add `[include vtap_auto_z_macros.cfg]` to `printer.cfg`, and re-run `scripts/install.sh`.
 - Renamed the Klipper extra and its configuration for a consistent namespace: `tap_auto_z.py` -> `vtap_auto_z.py`, `[tap_auto_z]` -> `[vtap_auto_z]`, `config/tap_auto_z.cfg` -> `config/vtap_auto_z.cfg`. The print-start macro `AUTO_TAP_Z` is renamed `AUTO_Z_OFFSET` (it sets the Z offset; the old name said nothing about what it does). The commands `TAP_AUTO_Z_CALIBRATE` and `CALIBRATE_TAP_THERMAL` are unchanged.
 - Migration from 1.0.0: rename the `[include tap_auto_z.cfg]` line to `[include vtap_auto_z.cfg]`, rename the `[tap_auto_z]` section header to `[vtap_auto_z]`, and rename the `AUTO_TAP_Z` call in your print-start macro to `AUTO_Z_OFFSET`. Re-run `scripts/install.sh` to refresh the symlinks.
 
 ### Added
+- Config-version handshake: `[vtap_auto_z]` carries `cfg_version` (2 in the split layout), and the extras warn at startup and on every calibration if the settings file is older than the code expects — a stale config left behind by an update is loud instead of silent.
 - Heat-soak step (`SOAK`): `TAP_AUTO_Z_CALIBRATE` now holds the nozzle at `probe_temp` before probing, counting only in-band time, with a per-minute countdown, so probing starts from the equilibrated thermal state the ladder calibrations assume. Config `soak_time` (default 300 s; 600 s recommended, 300 s minimum; `SOAK=0` skips). The `AUTO_Z_OFFSET` macro threads `SOAK` through.
 
 ## [1.0.0] - 2026-12-25

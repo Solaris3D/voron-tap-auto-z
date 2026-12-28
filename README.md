@@ -99,7 +99,12 @@ Developed and tuned on the **[BIGTREETECH EBB SB2209 CAN V1.0 (RP2040)](https://
 
    ```ini
    [include vtap_auto_z.cfg]
+   [include vtap_auto_z_macros.cfg]
    ```
+
+   The first file is your settings — copied once, never overwritten by updates. The second holds the macros and is symlinked by the installer, so it refreshes together with the code on every update.
+
+   > Upgrading from the single-file config? Your copied `vtap_auto_z.cfg` also contains the macros. Replace it with the new settings-only file (carry your tuned values across — the old `variable_probe_x` / `variable_probe_y` are now `probe_x` / `probe_y` in `[vtap_auto_z]`), delete any `[gcode_macro ...]` sections from your copy, and add the second include line above. Until then, the module warns at startup that the config is out of date.
 
 3. Keep your current negative `[probe] z_offset` — the one your printer already runs on. Do not set it to 0. It is the fallback and safety line: unused on a successful calibration, and the offset the print continues on if a calibration is rejected.
 
@@ -107,15 +112,15 @@ Developed and tuned on the **[BIGTREETECH EBB SB2209 CAN V1.0 (RP2040)](https://
 
    - `accel_chip` — the exact name of your accelerometer as Klipper knows it. The default `adxl345` fails on boards where the chip has a name such as `adxl345 hotend`, and on LIS2DW boards.
    - `thermal_expansion_coeff` — hotend-specific. The shipped value was measured on one hotend and is usable in most instances; for precision, measure your own (see the calibration guide) or set `0.0`.
-   - `variable_probe_x` / `variable_probe_y` — in `[gcode_macro AUTO_Z_OFFSET]`. These set the point where the pre-print calibration probes. Set them to your `[bed_mesh] zero_reference_position`, so the calibration runs at the same point your bed mesh treats as zero, sized to your bed: the shipped (150, 150) is the example for a 300 mm bed — use (125, 125) for 250 mm, (175, 175) for 350 mm. The thermal ladder lower in the same file has its own `probe_x` / `probe_y` under `[tap_thermal_ladder]` — set those to the same point if you run the ladder.
+   - `probe_x` / `probe_y` — in `[vtap_auto_z]`. These set the point where the pre-print calibration probes. Set them to your `[bed_mesh] zero_reference_position`, so the calibration runs at the same point your bed mesh treats as zero, sized to your bed: the shipped (150, 150) is the example for a 300 mm bed — use (125, 125) for 250 mm, (175, 175) for 350 mm. The thermal ladder has its own `probe_x` / `probe_y` under `[tap_thermal_ladder]` in the same file — set those to the same point if you run the ladder.
 
-   - `[bed_mesh] zero_reference_position` — in your own `printer.cfg`, not this file. If your `[bed_mesh]` section does not define one, add it, set to the same point as `variable_probe_x` / `variable_probe_y` above. Klipper has no default for it: without one, the mesh is never zeroed at any point, so a mesh loaded while calibrating biases the offset. The module warns if it detects this — setting the position is the fix.
+   - `[bed_mesh] zero_reference_position` — in your own `printer.cfg`, not this file. If your `[bed_mesh]` section does not define one, add it, set to the same point as `probe_x` / `probe_y` above. Klipper has no default for it: without one, the mesh is never zeroed at any point, so a mesh loaded while calibrating biases the offset. The module warns if it detects this — setting the position is the fix.
 
-     ![The two lines to edit: variable_probe_x and variable_probe_y at the top of the AUTO_Z_OFFSET macro in vtap_auto_z.cfg](docs/images/12_probe_xy_variables.png)
+     ![The probe point settings: probe_x and probe_y in the vtap_auto_z section of vtap_auto_z.cfg](docs/images/12_probe_xy_variables.png)
 
 5. **Restart the Klipper service**, not `FIRMWARE_RESTART`. Use `sudo systemctl restart klipper`, or **Power → Services → Klipper → Restart** in Mainsail or Fluidd. A firmware restart does not reload the new Python file.
 
-6. *(Optional)* Enable the Moonraker update manager: append the contents of [`config/moonraker_update_manager.conf`](config/moonraker_update_manager.conf) to `~/printer_data/config/moonraker.conf` (updating the `origin` URL) and restart Moonraker.
+6. *(Optional)* Enable the Moonraker update manager: append the contents of [`config/moonraker_update_manager.conf`](config/moonraker_update_manager.conf) to `~/printer_data/config/moonraker.conf` (updating the `origin` URL) and restart Moonraker. Updates — by Moonraker or `git pull` — refresh the extras and the macros file together; `vtap_auto_z.cfg` is never overwritten, and if it ever falls behind the code, the module warns at startup.
 
 7. Add `AUTO_Z_OFFSET` to your print-start macro, after gantry levelling and `G28 Z`, **before** the bed mesh — or run it at your `[bed_mesh] zero_reference_position`. Running it at a different point with a mesh loaded can bias the result; the module warns if it detects this.
 

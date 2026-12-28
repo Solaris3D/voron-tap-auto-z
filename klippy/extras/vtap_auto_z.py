@@ -11,6 +11,13 @@ import logging
 import math
 import os
 
+# Minimum cfg_version the shipped vtap_auto_z.cfg must declare. The
+# extras and the macros now update with the repo, but the user's
+# settings file is copied once and never overwritten — if it is ever
+# older than the code, startup and every calibration say so loudly
+# instead of letting the skew stay silent.
+MIN_CFG_VERSION = 2
+
 
 def _mean(vals):
     return sum(vals) / float(len(vals))
@@ -110,6 +117,7 @@ class TapAutoZ:
         self.printer = config.get_printer()
         self.gcode = self.printer.lookup_object('gcode')
 
+        self.cfg_version = config.getint('cfg_version', 0)
         self.accel_chip_name = config.get('accel_chip', 'adxl345')
         self.probe_speed = config.getfloat('probe_speed', 8.0, above=2.0)
         self.lift_speed = config.getfloat('lift_speed', 15.0, above=1.0)
@@ -168,6 +176,28 @@ class TapAutoZ:
         self.printer.register_event_handler(
             'klippy:ready', self._check_native_thermal_adjust
         )
+        self.printer.register_event_handler(
+            'klippy:ready', self._check_cfg_version
+        )
+
+    def _cfg_version_message(self):
+        return (
+            "vtap_auto_z: vtap_auto_z.cfg is out of date (cfg_version "
+            "%d; this code expects at least %d). The settings file is "
+            "never overwritten by updates, so an old copy can be left "
+            "behind silently. Replace it with config/vtap_auto_z.cfg "
+            "from the current repo (carry your tuned values across), "
+            "and make sure printer.cfg includes BOTH vtap_auto_z.cfg "
+            "and vtap_auto_z_macros.cfg."
+            % (self.cfg_version, MIN_CFG_VERSION)
+        )
+
+    def _check_cfg_version(self):
+        if self.cfg_version >= MIN_CFG_VERSION:
+            return
+        msg = self._cfg_version_message()
+        logging.warning(msg)
+        self.gcode.respond_info("WARNING: " + msg)
 
     def _check_native_thermal_adjust(self):
         # Passive combined-use warning: vtap_auto_z does
@@ -563,6 +593,9 @@ class TapAutoZ:
         # A new run supersedes the previous one: clear exposed status so
         # an aborted or failed run never leaves stale results queryable.
         self._reset_last_status()
+
+        if self.cfg_version < MIN_CFG_VERSION:
+            gcmd.respond_info("WARNING: " + self._cfg_version_message())
 
         toolhead = self.printer.lookup_object('toolhead')
         phoming = self.printer.lookup_object('homing')

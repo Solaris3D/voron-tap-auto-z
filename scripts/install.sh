@@ -2,8 +2,8 @@
 set -euo pipefail
 
 # voron-tap-auto-z installer
-# Symlinks klippy/extras/vtap_auto_z.py into Klipper and optionally installs
-# the starter config into printer_data/config.
+# Symlinks klippy/extras/vtap_auto_z.py and the macros file into place and
+# installs the starter user config (copied once, never overwritten).
 
 REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 KLIPPER_DIR="${HOME}/klipper"
@@ -41,6 +41,8 @@ SRC_PY2="${REPO_DIR}/klippy/extras/tap_thermal_ladder.py"
 DST_PY2="${KLIPPER_DIR}/klippy/extras/tap_thermal_ladder.py"
 SRC_CFG="${REPO_DIR}/config/vtap_auto_z.cfg"
 DST_CFG="${CONFIG_DIR}/vtap_auto_z.cfg"
+SRC_CFG2="${REPO_DIR}/config/vtap_auto_z_macros.cfg"
+DST_CFG2="${CONFIG_DIR}/vtap_auto_z_macros.cfg"
 
 echo "=== voron-tap-auto-z Installer ==="
 
@@ -77,6 +79,8 @@ if [[ -d "${CONFIG_DIR}" ]]; then
     else
         echo "[2/3] Existing ${DST_CFG} preserved (not overwritten)."
     fi
+    echo "      Symlinking ${DST_CFG2} -> ${SRC_CFG2} (macros; updates with the repo — do not edit)"
+    ln -sfn "${SRC_CFG2}" "${DST_CFG2}"
 else
     echo "[2/3] Config directory ${CONFIG_DIR} not found; skipping starter config copy."
 fi
@@ -101,16 +105,27 @@ cat <<EOF
 Installation complete!
 
 Next steps:
-  1. Add this line to your printer.cfg:
+  1. Add these lines to your printer.cfg:
        [include vtap_auto_z.cfg]
+       [include vtap_auto_z_macros.cfg]
   2. Keep your normal negative [probe] z_offset in printer.cfg (do NOT zero it).
   3. Edit ${DST_CFG} to match your accel_chip, bed center (probe_x / probe_y),
-     and thermal_expansion_coeff.
+     and thermal_expansion_coeff. Never edit ${DST_CFG2} — it is a symlink
+     into the repo and updates together with the code.
   4. Ensure [bed_mesh] defines zero_reference_position at the same bed center.
   5. Test in dry-run mode first:
        G28
        G1 X150 Y150 Z10 F6000
        TAP_AUTO_Z_CALIBRATE SPEED=8
+
+Upgrading from the single-file config (pre-split)? Your old copied
+vtap_auto_z.cfg contains the macros as well as your settings. Replace it
+with the new settings-only file from the repo (carry your tuned values
+across — note probe_x / probe_y now live in [vtap_auto_z]; the old
+variable_probe_x / variable_probe_y macro variables are gone), delete any
+[gcode_macro ...] sections from your copy, and add the second include
+line above. Until then the module warns at startup that the config is
+out of date (cfg_version).
 
 Note: Whenever vtap_auto_z.py is updated, always restart the Klipper *service*
 (not just FIRMWARE_RESTART) so Python loads the new module from disk.
