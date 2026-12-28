@@ -10,6 +10,9 @@ All notable changes to **voron-tap-auto-z** are documented in this file.
 - Renamed the Klipper extra and its configuration for a consistent namespace: `tap_auto_z.py` -> `vtap_auto_z.py`, `[tap_auto_z]` -> `[vtap_auto_z]`, `config/tap_auto_z.cfg` -> `config/vtap_auto_z.cfg`. The print-start macro `AUTO_TAP_Z` is renamed `AUTO_Z_OFFSET` (it sets the Z offset; the old name said nothing about what it does). The commands `TAP_AUTO_Z_CALIBRATE` and `CALIBRATE_TAP_THERMAL` are unchanged.
 - Migration from 1.0.0: rename the `[include tap_auto_z.cfg]` line to `[include vtap_auto_z.cfg]`, rename the `[tap_auto_z]` section header to `[vtap_auto_z]`, and rename the `AUTO_TAP_Z` call in your print-start macro to `AUTO_Z_OFFSET`. Re-run `scripts/install.sh` to refresh the symlinks.
 
+### Added
+- README: a tested-hotend values table in the `thermal_expansion_coeff` section, and an invitation for hotend makers to have their hotend ladder-measured and its fitted value published (via Discussions; gated runs only).
+
 ### Fixed
 - `config/vtap_auto_z.cfg`: the `thermal_expansion_coeff` comment now presents the tested values as per-hotend entries — the shipped Dragon-style (non-UHF) value 0.000279 stays active, an X1-format hotend entry (0.00046, fitted on the reference printer 28 Dec 2026) is included commented out for uncomment-and-use, and other hotends are directed to fit their own value with `CALIBRATE_TAP_THERMAL`.
 - Documentation corrections across the README and calibration guide (stage-3 review): the guide no longer advises seeding with `FORCE=1`; the `[z_thermal_adjust]` re-latch instructions now use the separate one-line macro pattern (a `{...}` expression rendered inside the print-start macro reads a stale pre-soak temperature); install step 8 shows a genuine dry run; Test A results name the anchored bed coordinate (travel figures corrected); the thermal ladder sections now include restoring the `[probe] activate_gcode` temperature cap afterwards.

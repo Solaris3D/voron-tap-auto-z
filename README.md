@@ -166,6 +166,15 @@ Developed and tuned on the **[BIGTREETECH EBB SB2209 CAN V1.0 (RP2040)](https://
 
 **You may not need this.** The shipped default (`0.000279 mm/°C`, measured on a Red Lizard K1 (Dragon-style) hotend) is a reasonable starting point — but it is one hotend's value: the reference hotend's own accepted automated ladders fitted 0.000253–0.000319, and a different hotend can sit far outside that range (an X1-format hotend on the reference printer fitted ~0.00046). On a different hotend, measuring your own is the accurate route.
 
+**Tested hotend values** (ladder-measured on the reference printer; both ship as entries in `config/vtap_auto_z.cfg`):
+
+| Hotend | Nozzle | `thermal_expansion_coeff` |
+|---|---|---|
+| Red Lizard K1 (Dragon-style, standard non-UHF) | 0.4 mm hardened-steel CHT | 0.000279 mm/°C |
+| X1-format (integrated nozzle–block unit) | 0.4 mm hardened-steel CHT | 0.00046 mm/°C |
+
+**Hotend makers: if you would like your hotend measured and its value published here, get in touch** — open a [Discussion](https://github.com/Solaris3D/voron-tap-auto-z/discussions). Hotends supplied for measurement get ladder-tested and listed here with their fitted value. Values are published from gated ladder runs only — and if you run a Tap printer yourself, a passing `CALIBRATE_TAP_THERMAL` log for an unlisted hotend is welcome the same way.
+
 Only if you are chasing the last few microns on *your* specific hotend, an automated ladder is included: `CALIBRATE_TAP_THERMAL` runs a bracketed 150 → 200 → 250 → 300 → 150 °C sequence on bare spring steel or glass, corrects for frame drift, fits the slope, and prints the fitted `thermal_expansion_coeff` line to paste into your config. It checks its own result first: the paste line is only offered when the run passes the macro's acceptance gates — a bad run prints `RESULT: DO NOT USE` with the failed checks and what to fix (see [docs/CALIBRATION_GUIDE.md](docs/CALIBRATION_GUIDE.md) §3, "Reading the result"). It is safety-gated (`CONFIRM=1` after a checklist) and afterwards cools the hotend toward `END_TEMP` (0 °C by default) and parks.
 
 Before you run it, know what the checklist will ask you to confirm: the 300 °C step **will scorch PEI** — bare spring steel or glass only; filament unloaded and the nozzle wiped clean; the stock Tap `[probe] activate_gcode` temperature cap commented out for the run **and restored afterwards** (until it is restored, ordinary Klipper probing has no temperature protection — see the guide); extruder `max_temp` at least 305 °C; and a heat-soaked printer. The run takes roughly 25–30 minutes at the default dwell.
