@@ -212,7 +212,15 @@ chmod +x scripts/uninstall.sh
 ./scripts/uninstall.sh
 ```
 
-The uninstaller removes the extras and the macros file but keeps your `vtap_auto_z.cfg` settings file. For a complete removal, settings included: `./scripts/uninstall.sh --purge`. The clone itself is never deleted by the uninstaller — remove it with `rm -rf ~/voron-tap-auto-z` if you want it gone.
+The uninstaller removes the extras and the macros file but keeps your `vtap_auto_z.cfg` settings file. For a complete removal — settings file and the clone itself included:
+
+```bash
+cd ~/voron-tap-auto-z
+chmod +x scripts/uninstall.sh
+./scripts/uninstall.sh --purge
+cd ~
+rm -rf ~/voron-tap-auto-z
+```
 
 <img src="docs/images/image-a9f6d751.png" width="22" alt="Ko-fi"> If this project has been useful on your printer, you can support DavM on Ko-fi: https://ko-fi.com/davm <img src="docs/images/image-a9f6d751.png" width="22" alt="Ko-fi">
 
