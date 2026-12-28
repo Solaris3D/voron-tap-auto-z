@@ -338,9 +338,29 @@ class TapThermalLadder:
                         "TAP_THERMAL_LADDER [%d/%d]: Dwelling %.0f s at %.0f C..."
                         % (idx + 1, len(temps), dwell_sec, target_c)
                     )
-                    self.gcode.run_script_from_command(
-                        "G4 P%d" % int(dwell_sec * 1000.0)
-                    )
+                    # Dwell in <=60 s chunks with a countdown between
+                    # them, so the console never sits silent for minutes
+                    # at a time (mirrors the main module's heat-soak).
+                    remaining = dwell_sec
+                    while remaining > 0.0:
+                        chunk = min(60.0, remaining)
+                        self.gcode.run_script_from_command(
+                            "G4 P%d" % int(chunk * 1000.0)
+                        )
+                        remaining -= chunk
+                        if remaining >= 60.0:
+                            gcmd.respond_info(
+                                "TAP_THERMAL_LADDER [%d/%d]: %.0f C dwell: "
+                                "%d min remaining"
+                                % (idx + 1, len(temps), target_c,
+                                   int(remaining // 60.0))
+                            )
+                        elif remaining > 0.0:
+                            gcmd.respond_info(
+                                "TAP_THERMAL_LADDER [%d/%d]: %.0f C dwell: "
+                                "%.0f s remaining"
+                                % (idx + 1, len(temps), target_c, remaining)
+                            )
 
                 toolhead.manual_move([None, None, 10.0], self.lift_speed)
                 toolhead.wait_moves()
