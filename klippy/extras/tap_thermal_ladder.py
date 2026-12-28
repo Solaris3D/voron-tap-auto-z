@@ -136,8 +136,24 @@ class TapThermalLadder:
         self.printer = config.get_printer()
         self.gcode = self.printer.lookup_object('gcode')
 
-        self.probe_x = config.getfloat('probe_x', 150.0)
-        self.probe_y = config.getfloat('probe_y', 150.0)
+        # Probe point: an explicit [tap_thermal_ladder] probe_x/probe_y
+        # wins, otherwise the ladder uses the [vtap_auto_z] calibration
+        # point — one bed-centre value for the whole project, set once,
+        # so the two can never be edited inconsistently.
+        self.probe_x = config.getfloat('probe_x', None)
+        self.probe_y = config.getfloat('probe_y', None)
+        if self.probe_x is None or self.probe_y is None:
+            try:
+                vtap_cfg = config.getsection('vtap_auto_z')
+                if self.probe_x is None:
+                    self.probe_x = vtap_cfg.getfloat('probe_x', 150.0)
+                if self.probe_y is None:
+                    self.probe_y = vtap_cfg.getfloat('probe_y', 150.0)
+            except Exception:
+                if self.probe_x is None:
+                    self.probe_x = 150.0
+                if self.probe_y is None:
+                    self.probe_y = 150.0
         self.park_z = config.getfloat('park_z', 20.0, minval=5.0)
         self.lift_speed = config.getfloat('lift_speed', 15.0, above=1.0)
         self.retract_dist = config.getfloat('retract_dist', 2.0, minval=1.0)
