@@ -41,7 +41,7 @@ A bad measurement will not drive the nozzle into the plate; it will be rejected.
 
 ## A First — and Why This One Works
 
-**_Voron Tap Auto-Z_** is the first released Klipper module to use a toolhead accelerometer for automatic Z-offset calibration on Voron Tap. It does not try to probe or level the bed with the accelerometer. Instead, it treats the accelerometer as a measuring instrument alongside Tap's optical sensor: it captures the full impact waveform, anchors each pass to Klipper's live trigger position, supports optional hotend thermal-growth compensation, and applies the correction automatically at the start of every print, behind safety gates that refuse a bad measurement instead of using it.
+**_Voron Tap Auto-Z_** is the first released Klipper module to use a toolhead accelerometer for automatic Z-offset calibration on Voron Tap. It does not try to probe or level the bed with the accelerometer. Instead, it treats the accelerometer as a precision measuring instrument alongside Tap's optical sensor: an elaborated mathematical model of the impact — the full waveform, zero-phase filtered, contact timing anchored to Klipper's live trigger position, and a calibrated model of hotend thermal growth — turns every tap into a measurement, and the correction is applied automatically at the start of every print, behind safety gates that refuse a bad measurement instead of using it.
 
 For Voron Tap builds that already have a permanently mounted toolhead accelerometer, it does this with no extra hardware, wiring, switches, or probes.
 
@@ -69,7 +69,7 @@ Method, signal processing and full validation tables are in the [technical repor
 
 **If** you already run [Voron Tap](https://github.com/VoronDesign/Voron-Tap), or another nozzle-contact probe such as [Voron Boop](https://github.com/PrintersForAnts/Boop), and the accelerometer is rigidly mounted on the toolhead.
 
-**Not** for non-contact probes such as Beacon, Cartographer, an inductive probe, Klicky, Euclid, or BLTouch. 
+Non-contact probes such as Beacon, Cartographer, an inductive probe, Klicky, Euclid, or BLTouch solve a different problem: fast, efficient bed meshing. Voron Tap Auto-Z is not a meshing tool and does not replace one. It provides the one thing a mesh cannot: a precision Z-offset measured from the nozzle's own contact with the bed. The two are complementary — let the non-contact probe own the mesh, and let Tap and this module own the offset. 
 
 Designed for Voron Tap setups, **including [StealthChanger](https://github.com/DraftShift/StealthChanger)** toolchanger setups — hardware-tested so far on the StealthChanger shuttle; stock-rail Tap, Boop and CNC variants are compatible in architecture but not yet hardware-tested. 
 
