@@ -56,7 +56,7 @@ Apparent hotend expansion varies by hotend geometry (e.g., Bambu-style, Rapido, 
 **To run it:**
 
 1. Filament **unloaded**, nozzle wiped clean, **bare spring steel or glass plate** fitted — the 300 °C step will damage PEI.
-2. **`[probe] activate_gcode` must not cap the nozzle temperature.** The stock Voron Tap pattern cools the nozzle toward 150 °C before probing; left active, every step above 150 °C is measured while the nozzle cools back down, and the fit is meaningless. Comment the temperature cap out for the ladder (the ladder also checks the live nozzle temperature at each step and aborts if it is not within 10 °C of the step target).
+2. **`[probe] activate_gcode` must not cap the nozzle temperature.** The stock Voron Tap pattern cools the nozzle toward 150 °C before probing; left active, every step above 150 °C is measured while the nozzle cools back down, and the fit is meaningless. Comment the temperature cap out for the ladder (the ladder also checks the live nozzle temperature at each step and aborts if it is not within 10 °C of the step target). If you have just edited the config, run `FIRMWARE_RESTART` before the ladder — Klipper only loads config changes at restart, so an unrestarted edit leaves the cap active.
 3. Toolhead thermally settled: heat-soak bed and chamber (e.g., `110 °C` bed, `55 °C` chamber for 15–20 min), or hold the nozzle at 150 °C for 20–30 minutes. A toolhead that is still warming up ruins the run — see "Reading the result".
 4. Home (`G28`), then run `CALIBRATE_TAP_THERMAL` and read the safety checklist, then `CALIBRATE_TAP_THERMAL CONFIRM=1`. The macro always cools the hotend down and parks afterwards.
 
