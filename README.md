@@ -212,6 +212,8 @@ chmod +x scripts/uninstall.sh
 ./scripts/uninstall.sh
 ```
 
+The uninstaller removes the extras and the macros file but keeps your `vtap_auto_z.cfg` settings file. For a complete removal, settings included: `./scripts/uninstall.sh --purge`
+
 <img src="docs/images/image-a9f6d751.png" width="22" alt="Ko-fi"> If this project has been useful on your printer, you can support DavM on Ko-fi: https://ko-fi.com/davm <img src="docs/images/image-a9f6d751.png" width="22" alt="Ko-fi">
 
 ## FAQ
