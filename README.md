@@ -234,17 +234,17 @@ rm -rf ~/voron-tap-auto-z
 2. The required live delta would be the full tap travel (from −0.50 to −0.70 mm), so the `max_deviation` (0.25 mm) guard would be triggered on every print.
 3. A close baseline maintains safe clearance during `G28 Z`, `QUAD_GANTRY_LEVEL` and `BED_MESH_CALIBRATE`.
 
-Best practice is to run a dry run and paper check on the primary plate, then seed a close baseline once via `TAP_AUTO_Z_CALIBRATE APPLY=1 SAVE=1 FORCE=1` and `SAVE_CONFIG`, using `APPLY=1` alone in `PRINT_START` thereafter.
+Best practice is to run a dry run and paper check on the primary plate, then seed a close baseline once via `TAP_AUTO_Z_CALIBRATE APPLY=1 SAVE=1` and `SAVE_CONFIG`, using `APPLY=1` alone in `PRINT_START` thereafter. Do not seed with `FORCE=1`: the seeding run is the least-verified state the printer is ever in, and it must pass the spread and deviation guards unaided (the temperature abort cannot be forced in any case).
 
 ### How does ADXL/MCU clock lag affect deployment across other sensors or multi-MCU topologies?
 
-Phase 0 could not resolve hardware clock lag on the tested same-MCU `EBB SB2209 CAN V1.0 (RP2040)`: $t_{\mathrm{lag}} = +0.089 \pm 0.575\,\mathrm{ms}$ SE. That is consistent with zero within uncertainty, yet unresolved. Table A2 summarises expected timing behaviour across other sensor topologies (all non-ADXL345 rows are unverified estimates). To test any sensor in 30 seconds, run `SPEED=6` and `SPEED=8` back-to-back at stable temperature: if both match within ~0.005 mm, effective timing lag is negligible; if `SPEED=8` reads consistently shorter, lock `probe_speed: 8.0` and absorb the constant group delay once via `z_adjust` verified with a feeler check.
+Phase 0 could not resolve hardware clock lag on the tested same-MCU `EBB SB2209 CAN V1.0 (RP2040)`: $t_{\mathrm{lag}} = +0.089 \pm 0.575\,\mathrm{ms}$ SE. That is consistent with zero within uncertainty, yet unresolved. Table A2 summarises expected timing behaviour across other sensor topologies (all non-ADXL345 rows are unverified estimates). To test any sensor in 30 seconds, run `SPEED=6` and `SPEED=8` back-to-back at stable temperature: if both match within ~0.005 mm, the combined effective lag is bounded at ~2.5 ms (up to ~20 µm of travel at 8 mm/s — constant at a fixed probe speed, so absorbed into the calibrated baseline); if `SPEED=8` reads consistently shorter, lock `probe_speed: 8.0` and absorb the constant group delay once via `z_adjust` verified with a feeler check.
 
 **Table A2.** Tested and estimated accelerometer timing-lag characteristics across hardware topologies.
 
 | Setup / Sensor | Sample Rate | Timing / Filter Lag | Impact at 8 mm/s | Recommended Action |
 | :--- | :---: | :--- | :---: | :--- |
-| **Same-MCU ADXL345** *(tested: EBB SB2209 CAN V1.0 RP2040)* | 3200 Hz | Fit +0.089 ± 0.575 ms (SE; unresolved) | < 5 µm within fit uncertainty | Tested on reference printer (`z_adjust: 0.0`). |
+| **Same-MCU ADXL345** *(tested: EBB SB2209 CAN V1.0 RP2040)* | 3200 Hz | Fit +0.089 ± 0.575 ms (SE; unresolved) | ≈5 µm at +1 SE; 95% CI ≈ ±58 µm | Tested on reference printer (`z_adjust: 0.0`); treat the lag as unresolved, not bounded. |
 | **Cross-MCU ADXL345** *(Tap on mainboard, ADXL on toolhead — untested)* | 3200 Hz | < 0.2–0.5 ms (Klipper `clocksync` estimate) | ~2–4 µm | Expected negligible; verify with `SPEED=6` vs. `8` sweep. |
 | **LIS2DW12** *(e.g., EBB2209 USB — untested estimate)* | 1600 Hz | ~0.6–1.3 ms (1–2 sample internal ODR filter) | ~5–10 µm | Run 30 s speed sweep; trim `z_adjust` if required. |
 | **MPU9250 / MPU6050** *(I2C toolhead boards — untested estimate)* | 1000–4000 Hz | ~1–4 ms (depends on on-chip DLPF config) | ~8–32 µm | Lock `probe_speed: 8.0`; absorb fixed lag in `z_adjust`. |
@@ -264,7 +264,7 @@ Run `AUTO_Z_OFFSET` after `QUAD_GANTRY_LEVEL` (or `Z_TILT_ADJUST`) and `G28 Z`, 
 
 ### What if I don't have `zero_reference_position` set in `[bed_mesh]`?
 
-There is no default — Klipper's default is *no zero reference*, so the mesh is never zeroed at any point and every probed height applies as measured. Bed centre is not assumed. If you calibrate after meshing, the mesh height at the calibration point gets folded into your offset and then applied a second time by the mesh during the print (the module warns when an active mesh contributes more than 0.001 mm at the calibration point). Either set `zero_reference_position` to your calibration point — normally bed centre, matching `variable_probe_x` / `variable_probe_y` (Install step 4) — or run `AUTO_Z_OFFSET` before `BED_MESH_CALIBRATE`, or with the mesh cleared.
+There is no default — Klipper's default is *no zero reference*, so the mesh is never zeroed at any point and every probed height applies as measured. Bed centre is not assumed. If you calibrate after meshing, the mesh height at the calibration point gets folded into your offset and then applied a second time by the mesh during the print (the module warns when an active mesh contributes more than 0.001 mm at the calibration point). Either set `zero_reference_position` to your calibration point — normally bed centre, matching `probe_x` / `probe_y` in `[vtap_auto_z]` (Install step 4) — or run `AUTO_Z_OFFSET` before `BED_MESH_CALIBRATE`, or with the mesh cleared.
 
 ### Why do centre ripples appear on smooth or bare steel build plates when the perimeter thickness is correct?
 
