@@ -85,7 +85,7 @@ thermal_expansion_coeff: 0.000279
 
 1. Hold the nozzle at **150 °C for 20–30 minutes** so the toolhead equilibrates at the baseline temperature.
 2. Keep the bed state unchanged for the whole run — fully heat-soaked, or (with `ALLOW_COLD_BED=1`) off throughout.
-3. Nozzle clean, bare spring steel fitted, then re-run.
+3. Nozzle clean, bare spring steel or glass fitted, then re-run.
 
 Worked examples, both real runs on the reference printer:
 

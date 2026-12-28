@@ -241,7 +241,7 @@ class TapThermalLadder:
         if confirm != 1:
             raise gcmd.error(
                 "Safety gate: re-run with CONFIRM=1 only after verifying "
-                "bare spring steel (NOT PEI), unloaded filament, clean nozzle, "
+                "bare spring steel or glass (NOT PEI), unloaded filament, clean nozzle, "
                 "and heat-soaked bed/chamber."
             )
 
@@ -595,8 +595,8 @@ class TapThermalLadder:
                 "Remediation: equilibrate the toolhead at 150 C for 20-30 min "
                 "before starting, keep the bed state unchanged for the whole "
                 "run (bed off throughout if ALLOW_COLD_BED=1, or fully "
-                "heat-soaked), ensure a clean nozzle on bare spring steel, "
-                "and re-run."
+                "heat-soaked), ensure a clean nozzle on bare spring steel "
+                "or glass, and re-run."
             )
             if not spread_ok:
                 gcmd.respond_info(
