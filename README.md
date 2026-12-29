@@ -138,7 +138,7 @@ Developed and tuned on the **[BIGTREETECH EBB SB2209 CAN V1.0 (RP2040)](https://
    M109 S{EXTRUDER_TEMP}
    ```
 
-   This example reads the target temperature from a macro named `START_PRINT`. If yours is named differently, change that name. `TARGET_TEMP` is what turns on the thermal-expansion compensation — without it, no hotend lift is applied. Your print-start macro must actually define the `extruder_target` variable holding the print temperature: if it does not, the render fails or a 0 target silently disables the compensation — define the variable, or pass `TARGET_TEMP` another way.
+   Add both lines, not just `AUTO_Z_OFFSET`. The `{% set EXTRUDER_TEMP = ... %}` line defines the variable that `TARGET_TEMP={EXTRUDER_TEMP}` uses — leave it out and the macro fails to render. This example reads the target temperature from a macro named `START_PRINT`. If yours is named differently, change that name. `TARGET_TEMP` is what turns on the thermal-expansion compensation — without it, no hotend lift is applied. Your print-start macro must actually define the `extruder_target` variable holding the print temperature: if it does not, the render fails or a 0 target silently disables the compensation — define the variable, or pass `TARGET_TEMP` another way.
 
    The macro first heat-soaks the nozzle at the probing temperature (150 °C by default), so probing starts from a settled thermal state: 300 s by default, 600 s recommended where you can afford it. Set `soak_time` in the config to change the default — but the `SOAK=300` in the snippet above overrides the config value on every print that uses it, so change the snippet (or drop its `SOAK` parameter) if you set `soak_time`. `SOAK=0` skips the soak.
 
