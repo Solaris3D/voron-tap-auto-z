@@ -1,6 +1,6 @@
-"""Parse Mav's exported ladder console logs into replay fixtures.
+"""Parse exported ladder console logs into replay fixtures.
 
-The exports run newest-first (WhatsApp-style, timestamp line after each
+The exports run newest-first (timestamp line after each
 message). All extraction is regex-based and order-tolerant: report step
 lines are sorted by their printed t= value; runs are clustered by line
 proximity and must be complete (5 steps, OLS, drift, 6 gates, verdict).
