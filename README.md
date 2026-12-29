@@ -1,10 +1,10 @@
 # Voron Tap Auto-Z
 
-**Consistent first layers. After setup and proper configuration, no need for manual Z-offset calibration. The era of the paper test and the feeler gauge is over.**
+**Achieve consistent first layers without manual Z-offset calibration after initial setup and configuration. Manual methods such as the paper test and feeler gauge are no longer required.**
 
-**_Voron Tap Auto-Z_** automatically does the Z-offset at the start of each print and will also apply a temperature correction based on the nozzle temperature. It's very much like a retail printer in that it does the first layer for you.
+**_Voron Tap Auto-Z_** automatically calibrates the Z-offset at the start of each print and applies temperature correction based on nozzle temperature. This feature enhances ease of use to match retail printer standards.
 
-It works in conjunction with the toolhead accelerometer. No extra probe, no nozzle switch, and no sensor beyond the permanently mounted toolhead accelerometer a Tap build already carries. Set it up and forget it. Simply insert a single Auto Z-Offset calibration command in the `START_PRINT` macro.
+It works in conjunction with the toolhead accelerometer already included in a Tap build, requiring no additional probes, nozzle switches, or sensors. Once configured, insert a single Auto Z-Offset calibration command in the 'START_PRINT' macro for ongoing automatic calibration.
 
 [![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](LICENSE)
 [![Klipper](https://img.shields.io/badge/Klipper-Tested%20on%200.14%2B-brightgreen.svg)](https://www.klipper3d.org/)
@@ -17,33 +17,33 @@ It works in conjunction with the toolhead accelerometer. No extra probe, no nozz
 
 ## The Problem It Solves
 
-[Voron Tap](https://github.com/VoronDesign/Voron-Tap) finds the bed by travelling the nozzle until the toolhead lifts and the optic switch triggers. The distance the nozzle has to travel to trigger the Opto sensor is not constant. It varies with plate type, chamber temperature, nozzle temperature, etc., so a saved Z offset is often wrong for the next print.
+[Voron Tap](https://github.com/VoronDesign/Voron-Tap) performs Z-axis homing by moving the nozzle towards the print bed until the toolhead lifts and the optical switch triggers. The distance required to trigger the Opto sensor varies with plate type, heat-soak time, chamber temperature, bed temperature, and nozzle temperature, so a saved Z offset is often inaccurate for subsequent prints.
 
-**_Voron Tap Auto-Z_** measures the lift at the start of each print and calibrates the Z-offset based on the print's target temperature and the build surface in use. You no longer need to manually recalibrate the Z-offset when you change plates, and you don't need to maintain a separate offset for each filament.
+**_Voron Tap Auto-Z_** measures the lift at the start of each print and calibrates the Z-offset based on the print's (bed, nozzle and chamber) target temperature and the build surface in use. You no longer need to manually recalibrate the Z-offset when you change plates, and you don't need to maintain a separate offset for each filament or temperature profile.
 
 Two different quality-of-life improvements:
 
-- **Auto Z-offset calibration:** Handles different build plates, nozzle changes or replacements, toolhead reassembly/installations, OptoTap thermal drift.
+- **Auto Z-offset calibration:** Manages different build plates, nozzle changes or replacements, toolhead reassembly/installations, OptoTap thermal drift.
   
-- **Auto Temperature Compensation:** the nozzle will expand between probe temperature and print temperature. That expansion is calculated from `thermal_expansion_coeff` and is then applied specifically to each print. The default value in the shipped config is `0.000279 mm/°C`, which is the value measured on a Dragon-style hotend. You can measure your own with the provided `CALIBRATE_TAP_THERMAL` macro — on a different hotend that is the accurate route — though the shipped value is a reasonable starting point.
+- **Auto Temperature Compensation:** The nozzle expands between probe and print temperatures. This expansion is calculated using `thermal_expansion_coeff` and applied to each print. The default value in the configuration is `0.000279 mm/°C`, measured on a Dragon-style hotend. You can measure your own value with the `CALIBRATE_TAP_THERMAL` macro on a different hotend, though the default is a reasonable starting point. The Bambu X1C hotend calibrated coefficient value is also provided in the config file.
 
-**No new hardware requirements.** A printer that's already been running the Voron Tap will already have a working `[probe] z_offset` in its config. That value is the fallback and safety line: a successful calibration re-anchors to the live measurement and does not depend on the saved value's accuracy, but if a calibration is rejected, the print continues on the saved offset. As this is an innovative new solution, we'd certainly recommend a dry run prior to your first print (and a single paper check on your main plate if you want that extra bit of reassurance) - prudent, not essential.
+**No new hardware is required.** A printer already running Voron Tap will have a working `[probe] z_offset` in its configuration. This value serves as a fallback: successful calibration uses the live measurement every print, but if the live measurement is rejected, the print continues using the saved offset. As this is a new solution, we recommend a dry run before your first print and, if desired, a single paper check on your main plate for added reassurance. This is prudent but not essential.
 
-**If a calibration is rejected, nothing is applied.** A warning message appears in the console, the live offset is cleared, and the print proceeds, falling back to your saved `[probe] z_offset` from the printer.cfg. That fallback is only as good as the saved value for the plate actually fitted — a baseline seeded on one plate can sit ~0.13–0.15 mm off on another (see What Testing Has Shown) — so seed on your primary plate. A few hard faults (unhomed axes, an incompatible probe setup, a failed heat-soak) raise an error and stop the print instead of falling back.
+**If calibration is rejected, no changes are applied.** A warning appears in the console, the live offset is cleared, and the print proceeds using the saved `[probe] z_offset` from printer.cfg. This fallback is only as accurate as the saved value for the installed plate; a baseline from one plate may be 0.13–0.15 mm off on another (see section: What Testing Has Shown), so seed the fallback `z_offset` based on your primary plate. Certain faults, such as unhomed axes, incompatible probe setup, or failed heat-soak, will raise an error and stop the print instead of falling back.
 
 The **_Voron Tap Auto-Z_** correction is applied only if the measurement passes its gates: 
 - the passes must agree with each other within `samples_tolerance` (default 0.025 mm), 
 - the impact signal must be clean (SNR of at least 6.0), and 
 - the correction must be within `max_deviation` (default 0.25 mm) of your saved offset.
-A nozzle hotter than `max_probe_temp` aborts the run outright — that check cannot be overridden.
+If the nozzle temperature exceeds `max_probe_temp`, the run is aborted. This check cannot be overridden.
 
 A bad measurement will not drive the nozzle into the plate; it will be rejected.
 
-## A First — and Why This One Works
+## A First — and Why It Works
 
-**_Voron Tap Auto-Z_** is the first released Klipper module to use a toolhead accelerometer for automatic Z-offset calibration on Voron Tap. It does not try to probe or level the bed with the accelerometer. Instead, it treats the accelerometer as a precision measuring instrument alongside Tap's optical sensor: an elaborated mathematical model of the impact — the full waveform, zero-phase filtered, contact timing anchored to Klipper's live trigger position, and a calibrated model of hotend thermal growth — turns every tap into a measurement, and the correction is applied automatically at the start of every print, behind safety gates that refuse a bad measurement instead of using it.
+**_Voron Tap Auto-Z_** is the first Klipper module to use a toolhead accelerometer for automatic Z-offset calibration on Voron Tap. Rather than attempting to probe or level the bed with the accelerometer, it uses the accelerometer as a precision measuring instrument alongside Tap's optical sensor. A detailed and elaborated mathematical model—including the full waveform, zero-phase filtering, contact timing anchored to Klipper's live trigger position, and a calibrated model of hotend thermal growth—converts each tap into a measurement. Corrections are applied automatically at the start of every print, with safety gates that reject unreliable measurements.
 
-For Voron Tap builds that already have a permanently mounted toolhead accelerometer, it does this with no extra hardware, wiring, switches, or probes.
+For Voron Tap builds with a permanently mounted toolhead accelerometer, no additional hardware, wiring, switches, or probes are needed.
 
 ## What Testing Has Shown
 
