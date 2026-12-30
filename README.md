@@ -47,10 +47,10 @@ For Voron Tap builds with a permanently mounted toolhead accelerometer, no addit
 
 ## What Testing Has Shown
 
-Measured results, from the plate-swap test and the thermal ladder. All results are from the single reference printer (Voron 2.4, StealthChanger carriage, BIGTREETECH EBB SB2209 CAN V1.0, Klipper v0.14+); replicate counts and instruments are as reported in the technical report:
+These results are based on the plate swap test and thermal ladder, conducted with a single reference printer (Voron 2.4, StealthChanger carriage - CNC Shuttle/PPS-GF Stealthburner backplate, BIGTREETECH EBB SB2209 CAN V1.0, Klipper v0.14+). Replicate counts and instruments are detailed in the technical report.
 
-- **Plate swap every sample:** moving between smooth and textured build plates shifted the anchored bed coordinate by about **0.13–0.15 mm** across re-seats (the raw travel moved 0.12–0.14 mm). The module followed it each time, with no manual (live) offset change.
-- **First layers:** on textured PEI the first deposited layer measured about **20 µm thicker on average** than on smooth bare steel plate, at the centre and at the corner (centre pairs 0/+30/+30 µm, corners +20 µm each; the caliper's own error is ±0.02–0.03 mm) — the nozzle references the texture peaks while the plastic fills the valleys. The module equalises the Z reference.
+- **Plate swap every sample:** switching between smooth and textured build plates resulted in a shift of the anchored bed coordinate of approximately **0.13-0.15mm** across re-seats (raw travel was 0.12-0.14mm). The calibration module automatically determined and applied the Z-offset, requiring no manual intervention.
+- **First layers:** On textured PEI, the first layer was on average **20 µm thicker** than on a smooth bare steel plate at both the centre and corners (centre pairs 0/+30/+30 µm, corners +20 µm each; calliper error ±0.02–0.03 mm). The nozzle references the texture peaks, and the plastic fills the valleys. The module equalises the Z reference.
 - **Repeatability within a run:** pass-to-pass spread of 0.002–0.005 mm (1.6–5.4 µm across the reported runs).
 
 ![Test A first-layer squares: bare spring steel (B1, B2) and textured PEI (T1, T2), with centre/corner thickness in mm handwritten on each square](docs/images/06_test_a_first_layers.jpg)
@@ -59,9 +59,9 @@ Measured results, from the plate-swap test and the thermal ladder. All results a
 
 ![All six Test A squares from the three plate-swap cycles, seen from the back](docs/images/11_all_six_squares.jpg)
 
-*All six squares from the back: bare steel leaves a smooth, glossy finish, while textured PEI leaves its grain imprinted in the plastic.*
+*All six squares viewed from the back show that bare steel produces a very smooth, glossy finish, whereas the PEI textured plate clearly imprinted the surface grain into the plastic.*
 
-Method, signal processing and full validation tables are in the [technical report](https://gist.github.com/Solaris3D/fcb72f2ca3d764cc8709303ae3ce20bd).
+The [technical report](https://gist.github.com/Solaris3D/fcb72f2ca3d764cc8709303ae3ce20bd) provides details on the method, signal processing, and full validation.
 
 <img src="docs/images/image-a9f6d751.png" width="22" alt="Ko-fi"> If you no longer need to perform manual Z-offset adjustment, you can support DavM on Ko-fi: https://ko-fi.com/davm <img src="docs/images/image-a9f6d751.png" width="22" alt="Ko-fi">
 
