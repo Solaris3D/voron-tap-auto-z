@@ -67,13 +67,13 @@ The [technical report](https://gist.github.com/Solaris3D/fcb72f2ca3d764cc8709303
 
 ## Who is this for?
 
-**If** you already run [Voron Tap](https://github.com/VoronDesign/Voron-Tap), or another nozzle-contact probe such as [Voron Boop](https://github.com/PrintersForAnts/Boop), and the accelerometer is rigidly mounted on the toolhead.
+This module is intended for users who already operate [Voron Tap](https://github.com/VoronDesign/Voron-Tap), or another nozzle-contact probe such as [Voron Boop](https://github.com/PrintersForAnts/Boop), with a rigidly mounted accelerometer on the toolhead.
 
-Non-contact probes such as Beacon, Cartographer, an inductive probe, Klicky, Euclid, or BLTouch solve a different problem: fast, efficient bed meshing. Voron Tap Auto-Z is not a meshing tool and does not replace one. It provides the one thing a mesh cannot: a precision Z-offset measured from the nozzle's own contact with the bed. The two are complementary — let the non-contact probe own the mesh, and let Tap and this module own the offset. 
+Non-contact probes such as Beacon, Cartographer and inductive probes are designed for fast, efficient bed meshing. **_Voron Tap Auto-Z_** does not aim to replace these tools; instead, it aims to provide automatic, precise Z-offset measurement based on the nozzle's direct contact with the bed. These functions are complementary: use the non-contact probe for speedy bed meshing, and use **_Voron Tap Auto-Z_** for accurate Z-offset.
 
-Designed for Voron Tap setups, **including [StealthChanger](https://github.com/DraftShift/StealthChanger)** toolchanger setups — hardware-tested so far on the StealthChanger shuttle; stock-rail Tap, Boop and CNC variants are compatible in architecture but not yet hardware-tested. 
+This module is designed for Voron Tap setups, **including the [StealthChanger](https://github.com/DraftShift/StealthChanger)** toolhead. It has been hardware-tested on the StealthChanger CNC shuttle. Voron Tap Stock-rail, Boop, and printed shuttle variants share compatible architecture but have not yet been hardware-tested. 
 
-Developed and tuned on the **[BIGTREETECH EBB SB2209 CAN V1.0 (RP2040)](https://github.com/bigtreetech/EBB/tree/master/EBB%20SB2209%20CAN%20(RP2040))** and its onboard ADXL345. We can tune it for more toolhead boards; if you are board makers and want your product compatible with and tuned for **_Voron Tap Auto-Z_**, we'd love to work with you—see the Compatibility Reports below.
+This module was developed and tuned on the **[BIGTREETECH EBB SB2209 CAN V1.0 (RP2040)](https://github.com/bigtreetech/EBB/tree/master/EBB%20SB2209%20CAN%20(RP2040))** with its onboard ADXL345. If you are a board manufacturer interested in having the **_Voron Tap Auto-Z_** tuned and tested on your product to maximise compatibility, please contact us. See the Compatibility Reports below for more information.
 
 ## What You Need
 
